@@ -200,10 +200,10 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 	if s.m.Assets() != nil {
 		tsx.SetAssetStore(s.m.Assets(), s.m.Assets().Companies())
 	}
-	tsx.SetNotify(t.Notify)                  // 通用唤醒（无专用回调的写操作走它；读工具为 no-op）
+	tsx.SetNotify(t.Notify)                       // 通用唤醒（无专用回调的写操作走它；读工具为 no-op）
 	tsx.SetResumeTask(func() { s.reviveTask(t) }) // set_task_goals / add_task_intent → 把已完成/暂停的任务拉回 running
-	tsx.SetNotifyGoal(t.NotifyGoal)          // set_task_goals → 记一条「人新增了 N 个目标：…」触发并唤醒 planner
-	tsx.SetNotifyHint(t.NotifyHint)          // add_hint → 记一条「人新增了 N 条战略提示：…」触发并唤醒 planner
+	tsx.SetNotifyGoal(t.NotifyGoal)               // set_task_goals → 记一条「人新增了 N 个目标：…」触发并唤醒 planner
+	tsx.SetNotifyHint(t.NotifyHint)               // add_hint → 记一条「人新增了 N 条战略提示：…」触发并唤醒 planner
 	return pick(tsx).Call(ctx, inner, nil)
 }
 
@@ -712,6 +712,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.reseedMainAgentPrompt()         // mainagent 提示词加入 resume_task 引导(一次性)
 	s.reseedPlannerPrompt()           // planner 提示词:重写「0 意图」正当理由 + 加量化验收核对(一次性)
 	s.reseedWorkerPrompt()            // worker 提示词:加否定结论证据门槛(一次性)
+	s.reseedPentestPrompt()           // pentest 提示词:知识库线索不能当漏洞(一次性)
 	s.seedReporterAgent()             // 预置「报告撰写」agent + 工具绑定 + finding 触发器(一次性)
 	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
 	s.migrateReporterWorkflow()       // 修复旧库残留的 reproduction 工具/提示词绑定
@@ -791,7 +792,7 @@ func (s *Server) migrateReporterWorkflow() {
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
 func (s *Server) refreshBuiltinToolSchemas() {
-	const flag = "tool_schema_refresh_v11_schedule_tools"
+	const flag = "tool_schema_refresh_v12_kb"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -809,7 +810,7 @@ func (s *Server) refreshBuiltinToolSchemas() {
 	//     SeedTool 首插入only，旧库已 seed 的 schema 否则收不到这个新参数。
 	//   - list_facts：改为分页，新增 limit/before/q 入参；旧库已 seed 的空 schema 否则
 	//     在工具管理页显示「无参数」，模型也拿不到这几个参数说明。
-	refreshBuiltin := map[string]bool{"goal_met": true, "insert_assets": true, "list_facts": true}
+	refreshBuiltin := map[string]bool{"goal_met": true, "insert_assets": true, "list_facts": true, "report_finding": true}
 	for _, sd := range agent.BuiltinToolSeeds() {
 		if !refreshBuiltin[sd.Key] {
 			continue
@@ -903,7 +904,7 @@ func (s *Server) reseedMainAgentPrompt() {
 // reseedAutoPrompt 把 auto 提示词刷成【当前代码默认】——加入 resume_task /
 // set_task_goals / add_task_intent 以及「原地继续优先于新建任务」原则。
 func (s *Server) reseedAutoPrompt() {
-	const flag = "auto_prompt_task_reopen_v1"
+	const flag = "auto_prompt_kb_v1"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -933,7 +934,7 @@ func (s *Server) reseedAutoPrompt() {
 // 找回。settings flag 守卫 → 只做一次。全新库无需处理(SeedPromptIfEmpty 已 seed 最新默认)。与
 // reseedGoalsPrompt 完全同构。
 func (s *Server) reseedPlannerPrompt() {
-	const flag = "planner_prompt_compact_realistic_v2"
+	const flag = "planner_prompt_kb_v4"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -963,7 +964,7 @@ func (s *Server) reseedPlannerPrompt() {
 // SeedPromptIfEmpty 首插入only,旧库已有版本收不到,故用版本管理【追加一个新版本】并切过去,旧版本仍保留在历史里可找回。
 // settings flag 守卫 → 只做一次。全新库无需处理。与 reseedGoalsPrompt 完全同构。
 func (s *Server) reseedWorkerPrompt() {
-	const flag = "worker_prompt_compact_v4"
+	const flag = "worker_prompt_kb_v6"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -985,6 +986,33 @@ func (s *Server) reseedWorkerPrompt() {
 		return
 	}
 	log.Printf("[prompts] worker 提示词已追加新默认版本(查上下文段收敛为 list_assets/list_findings,去掉 list_facts/node_detail/asset_neighbors,一次性)")
+}
+
+// reseedPentestPrompt 把 pentest 提示词刷成【当前代码默认】——加入知识库先内后外纪律。
+// 与 reseedAutoPrompt 同构；flag 守卫 → 只做一次。
+func (s *Server) reseedPentestPrompt() { s.reseedAgentPrompt("pentest_prompt_kb_v2", "pentest") }
+
+// reseedAgentPrompt 按 key 把某个内置 agent 的提示词追加一版当前代码默认。
+// 用户自定义过时仍走版本管理，旧版本保留在历史里可找回。
+func (s *Server) reseedAgentPrompt(flag, key string) {
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey(key)
+	if err != nil || a == nil {
+		return
+	}
+	tmpl := agent.BuiltinPromptSeeds()[key]
+	if tmpl == "" {
+		return
+	}
+	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] %s 提示词重刷失败: %v", key, err)
+	}
 }
 
 // reporterToolCallMessage 必须无条件要求先读一次 get_finding_traffic 再写报告。

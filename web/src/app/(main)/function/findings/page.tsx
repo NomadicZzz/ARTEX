@@ -280,6 +280,7 @@ export default function FindingsPage() {
 
   // 勾选导出:按 finding_id(独立表 id)记选中项,跨页保留。
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const [distillBatch, setDistillBatch] = React.useState(false);
   // 导出弹窗状态:范围(当前筛选/全部/选中) × 格式(md 单文件/md 分文件 zip/csv/json)。
   const [exportOpen, setExportOpen] = React.useState(false);
   const [exportScope, setExportScope] = React.useState<"filtered" | "all" | "selected">("filtered");
@@ -710,8 +711,12 @@ export default function FindingsPage() {
       const prev = f.status;
       setFindings((cur) => cur.map((x) => (isSameFinding(x, f) ? { ...x, status: next } : x)));
       try {
-        await api.setFindingStatus(f.finding_id, next);
-        toast.success(liveUI("screen.caef7e7d3c7ddb", { v0: statusMeta("finding", next, t).label }));
+        const updated = await api.setFindingStatus(f.finding_id, next);
+        if (next === "confirmed" && updated.distill_queued) {
+          toast.success(liveUI("screen.2f4ee5849c0836"));
+        } else {
+          toast.success(liveUI("screen.caef7e7d3c7ddb", { v0: statusMeta("finding", next, t).label }));
+        }
         // refresh stat cards (pending count) and drop the row if it no longer matches the status filter
         void refreshStats();
         if (status !== "all" && next !== status) {
@@ -727,6 +732,28 @@ export default function FindingsPage() {
     },
     [refreshAfterMutation, refreshStats, setFindings, status, t, liveUI],
   );
+
+  const batchDistill = React.useCallback(async () => {
+    const ids = [...selectedIds].map((id) => Number(id)).filter((id) => id > 0);
+    if (ids.length === 0) return;
+    const batch = ids.slice(0, 10);
+    setDistillBatch(true);
+    try {
+      const result = await api.batchDistillFindings(batch);
+      const ok = result.ok ?? [];
+      const skipped = result.skipped ?? [];
+      const errors = result.errors ?? [];
+      if (ids.length > 10) toast(liveUI("screen.cb1dffa9202fc8"));
+      if (ok.length > 0) toast.success(liveUI("screen.cbebcbec057e57", { v0: ok.length }));
+      if (skipped.length > 0) toast(liveUI("screen.93a3d7214b4965", { v0: skipped.length }));
+      if (errors.length > 0) toast.error(errors[0]?.error || liveUI("screen.f9ccc274c640fa"));
+      void loadFlat();
+    } catch (e) {
+      toast.error(liveUI("screen.aa723a1f53bef1", { v0: (e as Error).message }));
+    } finally {
+      setDistillBatch(false);
+    }
+  }, [liveUI, loadFlat, selectedIds]);
 
   // 行内展开的详细报告缓存按全局稳定行键存。report 是大段 Markdown,列表查询不带它,
   // 故展开时才按 finding_id 单独拉取一次;done 且文本为空 = 该漏洞暂无报告。
@@ -1166,6 +1193,11 @@ export default function FindingsPage() {
               {reviewing ? <Spinner /> : <SparklesIcon />}
               {reviewing ? t("findingsAutoMerge.running") : t("findingsAutoMerge.button")}
             </Button>
+            {selectedIds.size > 0 && (
+              <Button size="sm" variant="outline" disabled={distillBatch} onClick={() => void batchDistill()}>
+                {distillBatch ? ui("screen.5272763dec9658") : ui("screen.3800a1d5c31558")}
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={openExport}>
               <DownloadIcon /> {ui("screen.76420433f22d1c")}
             </Button>

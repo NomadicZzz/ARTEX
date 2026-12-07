@@ -74,11 +74,11 @@ type TaskDTO struct {
 	WorkerActualCount  int                `json:"worker_actual_count"` // live pool loops, including draining workers
 	WorkerTargetCount  int                `json:"worker_target_count"` // desired worker slots
 
-	NoResultSeconds     int    `json:"no_result_seconds"`
-	NoResultMinFindings int    `json:"no_result_min_findings"`
-	NoResultMinSeverity string `json:"no_result_min_severity"`
-	StopReason          string `json:"stop_reason"`
-	ProxyRoute *TaskProxyRouteDTO `json:"proxy_route,omitempty"`
+	NoResultSeconds     int                `json:"no_result_seconds"`
+	NoResultMinFindings int                `json:"no_result_min_findings"`
+	NoResultMinSeverity string             `json:"no_result_min_severity"`
+	StopReason          string             `json:"stop_reason"`
+	ProxyRoute          *TaskProxyRouteDTO `json:"proxy_route,omitempty"`
 }
 
 type ProxyReconnectDTO struct {
@@ -396,7 +396,21 @@ type FindingDTO struct {
 	SourceTaskID    string            `json:"source_task_id,omitempty"`
 	Inherited       bool              `json:"inherited,omitempty"`
 	Assets          []FindingAssetDTO `json:"assets,omitempty"`
+	KBEntries       []FindingKBDTO    `json:"kb_entries,omitempty"`
+	KBDistilled     bool              `json:"kb_distilled,omitempty"`
+	DistillQueued   bool              `json:"distill_queued,omitempty"`
 	TS              string            `json:"ts"`
+}
+
+// FindingKBDTO is a knowledge entry cited by a finding.
+type FindingKBDTO struct {
+	ID          int64  `json:"id"`
+	ExternalID  string `json:"external_id,omitempty"`
+	Title       string `json:"title"`
+	Severity    string `json:"severity"`
+	Kind        string `json:"kind"`
+	HasPoC      bool   `json:"has_poc"`
+	FromDistill bool   `json:"from_distill,omitempty"`
 }
 
 // FindingAssetDTO is one asset a finding is anchored to, pre-labelled for display.
@@ -529,6 +543,7 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Remark:               f.Remark,
 		Report:               f.Report,
 		ReportConversationID: f.ReportConversationID,
+		KBDistilled:          f.KBDistilled,
 		TS:                   rfc3339(f.CreatedAt),
 	}
 	if f.ExportCaseID > 0 {

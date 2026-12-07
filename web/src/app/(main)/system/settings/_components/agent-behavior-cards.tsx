@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { BrainCircuitIcon, FlaskConicalIcon, ShieldAlertIcon } from "lucide-react";
+import { BookOpenIcon, BrainCircuitIcon, FlaskConicalIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -193,6 +193,52 @@ export function IntelligenceCard({
           }
         />
       ) : null}
+    </SettingsSectionCard>
+  );
+}
+
+export function KBDistillCard({
+  loaded,
+  kbAutoDistill,
+  onSettingsUpdated,
+}: {
+  loaded: boolean;
+  kbAutoDistill: boolean;
+  onSettingsUpdated: (s: Settings) => void;
+}) {
+  const { t } = useLiveTranslation();
+  const [val, setVal] = React.useState(kbAutoDistill);
+
+  React.useEffect(() => {
+    setVal(kbAutoDistill);
+  }, [kbAutoDistill]);
+
+  const toggle = (v: boolean) => {
+    setVal(v);
+    api
+      .setSettings({ kb_auto_distill_on_confirm: v })
+      .then((s) => {
+        onSettingsUpdated(s);
+        toast.success(v ? t("settings.kbDistillEnabled") : t("settings.kbDistillDisabled"));
+      })
+      .catch((e) => {
+        setVal(!v);
+        toast.error(t("settings.saveFailed", { message: localizedError(e, t) }));
+      });
+  };
+
+  return (
+    <SettingsSectionCard
+      icon={BookOpenIcon}
+      title={t("settings.kbDistillTitle")}
+      description={t("settings.kbDistillHelp")}
+    >
+      <SettingRow
+        htmlFor="kb-auto-distill"
+        title={t("settings.kbDistillState")}
+        description={val ? t("settings.kbDistillOn") : t("settings.kbDistillOff")}
+        control={<Switch id="kb-auto-distill" checked={val} disabled={!loaded} onCheckedChange={toggle} />}
+      />
     </SettingsSectionCard>
   );
 }

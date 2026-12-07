@@ -41,6 +41,7 @@ import { type Finding, type FindingStatus, MAX_FINDING_REMARK_RUNES, type Severi
 import { cn } from "@/lib/utils";
 
 import { FindingEditDialog } from "./finding-edit-dialog";
+import { FindingDistillSheet } from "./distill-sheet";
 import { FindingLineageView } from "./lineage";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -87,6 +88,7 @@ function FindingDetailInner() {
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [tab, setTab] = React.useState("overview");
+  const [distillOpen, setDistillOpen] = React.useState(false);
   const [reportGenerating, setReportGenerating] = React.useState(false);
   const [autoChatOpen, setAutoChatOpen] = React.useState(false);
   const [reportChatOpen, setReportChatOpen] = React.useState(false);
@@ -142,7 +144,11 @@ function FindingDetailInner() {
       try {
         const updated = await api.setFindingStatus(id, next);
         setFinding(updated);
-        toast.success(liveUI("screen.96d69e2bc13dcd", { v0: statusMeta("finding", next, t).label }));
+        if (next === "confirmed" && updated.distill_queued) {
+          toast.success(liveUI("screen.2f4ee5849c0836"));
+        } else {
+          toast.success(liveUI("screen.96d69e2bc13dcd", { v0: statusMeta("finding", next, t).label }));
+        }
       } catch (e) {
         setFinding((cur) => (cur ? { ...cur, status: prev } : cur));
         toast.error(liveUI("screen.4f2e8a8d4cb328") + (e as Error).message);
@@ -495,6 +501,14 @@ function FindingDetailInner() {
                     <FieldRow label={ui("screen.8e2a2e97e23d2a")}>
                       <span className="tabular-nums">{fmtTime(finding.ts, ui)}</span>
                     </FieldRow>
+                    {!finding.inherited && (
+                      <div className="pt-3">
+                        <Button variant="outline" size="sm" className="w-full" onClick={() => setDistillOpen(true)}>
+                          {ui("screen.38eb0d4f34dcce")}
+                        </Button>
+                        <p className="mt-2 text-muted-foreground text-xs">{ui("screen.481c87a5fd6d03")}</p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
                 <Card className="h-fit">
@@ -607,6 +621,34 @@ function FindingDetailInner() {
                   readOnly={finding.inherited}
                   onCompleted={load}
                 />
+                {finding.kb_entries && finding.kb_entries.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">{ui("screen.eb0e0d8b0dac5b")}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {finding.kb_entries.map((entry) => (
+                        <Link
+                          key={entry.id}
+                          href={`/function/knowledge?entry=${entry.id}`}
+                          className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm hover:bg-muted"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{entry.title}</span>
+                            <span className="font-mono text-muted-foreground text-xs">{entry.external_id || entry.kind}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            <Badge variant="outline">
+                              {entry.from_distill ? ui("screen.8dc7a8c2001c56") : ui("screen.4773dc0d3fc796")}
+                            </Badge>
+                            <StatusBadge domain="severity" value={entry.severity} />
+                          </span>
+                        </Link>
+                      ))}
+                      <p className="text-muted-foreground text-xs">{ui("screen.6ddefb6974ae64")}</p>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             </div>
           </TabsContent>
@@ -617,6 +659,7 @@ function FindingDetailInner() {
           </TabsContent>
         </div>
       </Tabs>
+      <FindingDistillSheet findingId={id} open={distillOpen} onOpenChange={setDistillOpen} onSaved={load} />
       <FindingAutoChat findingId={finding.id} findingTitle={title} open={autoChatOpen} onOpenChange={setAutoChatOpen} />
       <FindingAutoChat
         findingId={finding.id}

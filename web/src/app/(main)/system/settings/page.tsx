@@ -23,7 +23,7 @@ import { api } from "@/lib/api";
 import type { LLMProfile, Settings, WorkerPool } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { AutomationExperimentalCard, ConstraintsCard, IntelligenceCard } from "./_components/agent-behavior-cards";
+import { AutomationExperimentalCard, ConstraintsCard, IntelligenceCard, KBDistillCard } from "./_components/agent-behavior-cards";
 import { BackupCard } from "./_components/backup-card";
 import { BasicAuthCard } from "./_components/basic-auth-card";
 import { ChatPreferencesCard } from "./_components/chat-preferences-card";
@@ -73,6 +73,7 @@ interface SettingsFormState {
   injectPlanner: boolean;
   injectWorker: boolean;
   noaCompaction: boolean;
+  kbAutoDistill: boolean;
 }
 
 const DEFAULT_SETTINGS_STATE: SettingsFormState = {
@@ -100,6 +101,7 @@ const DEFAULT_SETTINGS_STATE: SettingsFormState = {
   injectPlanner: true,
   injectWorker: true,
   noaCompaction: false,
+  kbAutoDistill: true,
 };
 
 function mapSettingsToState(s: Settings): SettingsFormState {
@@ -128,6 +130,7 @@ function mapSettingsToState(s: Settings): SettingsFormState {
     injectPlanner: s.constraints_inject_planner !== false,
     injectWorker: s.constraints_inject_worker !== false,
     noaCompaction: !!s.noa_compaction,
+    kbAutoDistill: s.kb_auto_distill_on_confirm !== false,
   };
 }
 
@@ -339,6 +342,14 @@ export default function SystemSettingsPage() {
           credentialBinding={state.credentialBinding}
           onSettingsUpdated={apply}
         />
+      ),
+    },
+    {
+      id: "kbDistill",
+      category: "agent",
+      keywordKeys: ["settings.keywords.kbDistill"],
+      render: () => (
+        <KBDistillCard loaded={loaded} kbAutoDistill={state.kbAutoDistill} onSettingsUpdated={apply} />
       ),
     },
     {

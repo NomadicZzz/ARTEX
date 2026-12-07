@@ -303,10 +303,17 @@ export function FindingsTable({
                         {ui("screen.7852ff0b787df8")}
                       </Badge>
                     ) : null}
-                    <Badge variant="outline">
-                      {ui("screen.8a7bc1e3a1c1dd")}
-                      {f.traffic_count ?? 0} {ui("screen.f004f1d84cf962")}
-                    </Badge>
+                    <span className="flex flex-wrap gap-1">
+                      <Badge variant="outline">
+                        {ui("screen.8a7bc1e3a1c1dd")}
+                        {f.traffic_count ?? 0} {ui("screen.f004f1d84cf962")}
+                      </Badge>
+                      {f.kb_distilled && (
+                        <Badge variant="outline" className="border-emerald-600/40 text-emerald-700 dark:text-emerald-300">
+                          {ui("screen.ff97f0ac6d0822")}
+                        </Badge>
+                      )}
+                    </span>
                   </div>
                 </TableCell>
                 <TableCell>
