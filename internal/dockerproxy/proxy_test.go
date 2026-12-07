@@ -51,7 +51,7 @@ func startFakeDockerDaemon(t *testing.T) *fakeDockerDaemon {
 				"Id":   "other-host-ct",
 				"Name": "/artex-deploy-artex-1",
 				"Config": map[string]any{
-					"Image":  "ruoji6/artex:latest",
+					"Image":  "mengnan649/artex:latest",
 					"Labels": map[string]string{},
 				},
 			},
@@ -305,7 +305,7 @@ func validCreateSpec(hostDataDir string, allowNetRaw bool) map[string]any {
 		hc["SecurityOpt"] = []string{"no-new-privileges:true"}
 	}
 	return map[string]any{
-		"Image":        "ruoji6/artex-sandbox:latest",
+		"Image":        "mengnan649/artex-sandbox:latest",
 		"Hostname":     "task-42",
 		"User":         "1000:1000",
 		"WorkingDir":   "/workspace",

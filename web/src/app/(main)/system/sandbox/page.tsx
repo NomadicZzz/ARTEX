@@ -913,7 +913,7 @@ export default function SandboxPage() {
                         formDirtyRef.current = true;
                         setImage(e.target.value);
                       }}
-                      placeholder="ruoji6/artex-sandbox:latest"
+                      placeholder="mengnan649/artex-sandbox:latest"
                     />
                   </div>
                   <div className="space-y-1">

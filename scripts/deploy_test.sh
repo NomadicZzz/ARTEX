@@ -110,12 +110,12 @@ chmod +x "$WORK/install.sh" "$WORK/update.sh" "$WORK/scripts/deploy-lib.sh" "$WO
 
 # Seed mock docker image store (existing installation before upgrade)
 printf 'sha256:old0332artex\n' > "$STATE_STUB/images/sha256_old0332artex"
-printf 'sha256:old0332artex\n' > "$STATE_STUB/images/ruoji6_artex_v0.3.32"
+printf 'sha256:old0332artex\n' > "$STATE_STUB/images/mengnan649_artex_v0.3.32"
 printf 'sha256:old0332gw\n' > "$STATE_STUB/images/sha256_old0332gw"
-printf 'sha256:old0332gw\n' > "$STATE_STUB/images/ruoji6_artex-gateway_latest"
+printf 'sha256:old0332gw\n' > "$STATE_STUB/images/mengnan649_artex-gateway_latest"
 printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/sha256_old0332sbx"
-printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/ruoji6_artex-sandbox_latest"
-printf 'ruoji6/artex:v0.3.32\n' > "$STATE_STUB/artex_image_ref"
+printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/mengnan649_artex-sandbox_latest"
+printf 'mengnan649/artex:v0.3.32\n' > "$STATE_STUB/artex_image_ref"
 printf 'sha256:old0332artex\n' > "$STATE_STUB/artex_image_id"
 printf 'ok\n' > "$STATE_STUB/health_mode"
 
@@ -142,7 +142,7 @@ case "${1:-}" in
             cat "$STATE/compose_images"
             exit 0
           fi
-          artex_img="ruoji6/artex"; gw_img="ruoji6/artex-gateway"; artex_tag="latest"
+          artex_img="mengnan649/artex"; gw_img="mengnan649/artex-gateway"; artex_tag="latest"
           if [ -f .env ]; then
             v="$(grep -E '^ARTEX_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && artex_img="$v"
             v="$(grep -E '^ARTEX_GATEWAY_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && gw_img="$v"
@@ -166,11 +166,11 @@ case "${1:-}" in
         exit 0 ;;
       up)
         if [ "$cfile" = "docker-compose.yml" ]; then
-          printf 'ruoji6/artex:latest\n' > "$STATE/artex_image_ref"
+          printf 'mengnan649/artex:latest\n' > "$STATE/artex_image_ref"
           printf 'sha256:new0333artex\n' > "$STATE/artex_image_id"
           printf 'sha256:new0333artex\n' > "$STATE/images/sha256_new0333artex"
           printf 'sha256:new0333gw\n' > "$STATE/images/sha256_new0333gw"
-          printf 'sha256:new0333sbx\n' > "$STATE/images/ruoji6_artex-sandbox_latest"
+          printf 'sha256:new0333sbx\n' > "$STATE/images/mengnan649_artex-sandbox_latest"
         fi
         exit 0 ;;
     esac ;;
@@ -267,11 +267,11 @@ case "${1:-}" in
       cid-artex:*.Image*)       cat "$STATE/artex_image_id" ;;
       cid-artex:*State.Status*) echo "running" ;;
       cid-artex:*NetworkSettings.Networks*) [ -f "$STATE/artex_nets" ] && cat "$STATE/artex_nets" || echo "artex-internal artex-sandbox " ;;
-      cid-gw:*Config.Image*)    echo "ruoji6/artex-gateway:latest" ;;
+      cid-gw:*Config.Image*)    echo "mengnan649/artex-gateway:latest" ;;
       cid-gw:*.Image*)          echo "sha256:old0332gw" ;;
       cid-pg:*State.Running*)   echo "true" ;;
       cid-pg:*NetworkSettings.Networks*) [ -f "$STATE/pg_nets" ] && cat "$STATE/pg_nets" || echo "artex-internal " ;;
-      cid-dsp:*Config.Image*)   [ -f "$STATE/dsp_image_ref" ] && cat "$STATE/dsp_image_ref" || echo "ruoji6/artex:latest" ;;
+      cid-dsp:*Config.Image*)   [ -f "$STATE/dsp_image_ref" ] && cat "$STATE/dsp_image_ref" || echo "mengnan649/artex:latest" ;;
       cid-dsp:*State.Status*)   [ -f "$STATE/dsp_status" ] && cat "$STATE/dsp_status" || echo "running" ;;
       cid-dsp:*Aliases*)        [ -f "$STATE/dsp_aliases" ] && cat "$STATE/dsp_aliases" || echo "artex-docker-socket-proxy-1 docker-socket-proxy " ;;
       cid-dsp:*NetworkSettings.Networks*) [ -f "$STATE/dsp_nets" ] && cat "$STATE/dsp_nets" || echo "artex-internal " ;;
@@ -350,7 +350,7 @@ chmod +x "$BIN_STUB/curl"
 
 # Create legacy .env (no ARTEX_HOST_DATA_DIR, no ARTEX_GATEWAY_TOKEN)
 cat > "$WORK/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.32
 POSTGRES_USER=artex
 POSTGRES_PASSWORD=legacy-secret-pw
@@ -386,7 +386,7 @@ assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_HOST_DATA_
 outside_perm="$(stat -f '%Lp' "$OUTSIDE_FILE" 2>/dev/null || stat -c '%a' "$OUTSIDE_FILE")"
 assert_eq "$outside_perm" "400" "symlink target permissions must not be modified"
 snap_upg="$(cat "$WORK/.artex-deploy/latest")"
-assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "ARTEX_IMAGE_REF=ruoji6/artex:v0.3.32" "upgrade snapshot records v0.3.32 image"
+assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "ARTEX_IMAGE_REF=mengnan649/artex:v0.3.32" "upgrade snapshot records v0.3.32 image"
 assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "HAS_PG_DUMP=1" "upgrade snapshot includes PG dump"
 assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml up -d --remove-orphans" "started compose"
 pass "upgrade + legacy workspace permission migration"
@@ -410,8 +410,8 @@ printf 'ok\n' > "$STATE_STUB/health_mode"
   cd "$WORK"
   ./update.sh --upgrade --tag v0.3.34 --skip-git-pull --yes
 )
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "ruoji6/artex" "post-rollback upgrade unpinned artex-rollback/* image"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "ruoji6/artex-gateway" "post-rollback upgrade unpinned gateway image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "mengnan649/artex" "post-rollback upgrade unpinned artex-rollback/* image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "mengnan649/artex-gateway" "post-rollback upgrade unpinned gateway image"
 assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "v0.3.34" "post-rollback upgrade applied requested tag"
 pass "post-rollback upstream unpinning"
 
@@ -453,18 +453,18 @@ services:
   postgres:
     image: postgres:16-alpine
   artex:
-    image: ruoji6/artex:v0.3.32
+    image: mengnan649/artex:v0.3.32
 YML
 if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=Asia/Shanghai ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-zh.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (zh)"
 fi
 assert_contains "$TMP_DIR/legacy-zh.err" "旧版单容器编排" "zh error mentions legacy compose"
-assert_contains "$TMP_DIR/legacy-zh.err" "RuoJi6/ARTEX/v0.3.35/docker-compose.yml" "zh error includes exact sync URL"
+assert_contains "$TMP_DIR/legacy-zh.err" "NomadicZzz/ARTEX/v0.3.35/docker-compose.yml" "zh error includes exact sync URL"
 if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=UTC ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-en.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (en)"
 fi
 assert_contains "$TMP_DIR/legacy-en.err" "Detected legacy single-container" "en error mentions legacy compose"
-assert_contains "$TMP_DIR/legacy-en.err" "RuoJi6/ARTEX/v0.3.35/docker-compose.yml" "en error includes exact sync URL"
+assert_contains "$TMP_DIR/legacy-en.err" "NomadicZzz/ARTEX/v0.3.35/docker-compose.yml" "en error includes exact sync URL"
 pass "legacy docker-compose.yml rejection + compose snapshot backup"
 
 # 4. Sandbox subnet auto-selection (no manual .env editing required)
@@ -537,11 +537,11 @@ RB="$TMP_DIR/rb-nogw"
 mkdir -p "$RB"
 snap="20261205-020108-upgrade"
 printf 'sha256:rbartex\n' > "$STATE_STUB/images/artex-rollback_artex_${snap}"
-printf 'sha256:gw0335\n' > "$STATE_STUB/images/ruoji6_artex-gateway_v0.3.35"
-rm -f "$STATE_STUB/images/ruoji6_artex-gateway_latest"
-printf 'ARTEX_IMAGE=ruoji6/artex\nARTEX_TAG=v0.3.35\nARTEX_GATEWAY_IMAGE=ruoji6/artex-gateway\n' > "$RB/.env"
+printf 'sha256:gw0335\n' > "$STATE_STUB/images/mengnan649_artex-gateway_v0.3.35"
+rm -f "$STATE_STUB/images/mengnan649_artex-gateway_latest"
+printf 'ARTEX_IMAGE=mengnan649/artex\nARTEX_TAG=v0.3.35\nARTEX_GATEWAY_IMAGE=mengnan649/artex-gateway\n' > "$RB/.env"
 cat > "$RB/meta.env" <<META
-ARTEX_IMAGE_REF=ruoji6/artex:v0.3.34
+ARTEX_IMAGE_REF=mengnan649/artex:v0.3.34
 ARTEX_ROLLBACK_TAG=artex-rollback/artex:${snap}
 GATEWAY_IMAGE_REF=
 GATEWAY_ROLLBACK_TAG=
@@ -578,7 +578,7 @@ cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall
 )
 git clone -q "$UPSTREAM" "$CLONE"
 cat > "$CLONE/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.32
 POSTGRES_PASSWORD=pw
 ENV
@@ -624,7 +624,7 @@ services:
     environment:
       ARTEX_SANDBOX_MODE: docker
   artex-gateway:
-    image: ruoji6/artex-gateway:latest
+    image: mengnan649/artex-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose old-tecnativa.yml v0.3.36 ) >/dev/null 2>&1; then
   fail "validate_sandbox_compose must reject legacy tecnativa/docker-socket-proxy compose"
@@ -633,7 +633,7 @@ fi
 cat > "$BAD_COMPOSE_DIR/exposed-proxy.yml" <<'YAML'
 services:
   docker-socket-proxy:
-    image: ruoji6/artex:latest
+    image: mengnan649/artex:latest
     environment:
       ARTEX_DOCKER_PROXY_TOKEN: tok
     ports:
@@ -644,7 +644,7 @@ services:
     environment:
       ARTEX_SANDBOX_MODE: docker
   artex-gateway:
-    image: ruoji6/artex-gateway:latest
+    image: mengnan649/artex-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose exposed-proxy.yml v0.3.36 ) >/dev/null 2>&1; then
   fail "validate_sandbox_compose must reject docker-socket-proxy with published ports"
@@ -653,7 +653,7 @@ fi
 cat > "$BAD_COMPOSE_DIR/sandbox-proxy.yml" <<'YAML'
 services:
   docker-socket-proxy:
-    image: ruoji6/artex:latest
+    image: mengnan649/artex:latest
     environment:
       ARTEX_DOCKER_PROXY_TOKEN: tok
     networks:
@@ -663,7 +663,7 @@ services:
     environment:
       ARTEX_SANDBOX_MODE: docker
   artex-gateway:
-    image: ruoji6/artex-gateway:latest
+    image: mengnan649/artex-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose sandbox-proxy.yml v0.3.36 ) >/dev/null 2>&1; then
   fail "validate_sandbox_compose must reject docker-socket-proxy attached to artex-sandbox"
@@ -740,7 +740,7 @@ pass "needs_internal_network_recreate detects docker-socket-proxy network drift"
   cd "$WORK"
   env_tmp="$TMP_DIR/stale-tag.env"
   cat > "$env_tmp" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.35
 POSTGRES_PASSWORD=pw
 ENV
@@ -773,9 +773,9 @@ pass "deploy_with_rollback auto-repairs broken docker-socket-proxy DNS/network"
   cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$DIG_DIR/scripts/"
   cat > "$DIG_DIR/.env" <<'ENV'
 POSTGRES_PASSWORD=pw
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_GATEWAY_IMAGE=ruoji6/artex-gateway
-ARTEX_SANDBOX_IMAGE=ruoji6/artex-sandbox:latest
+ARTEX_IMAGE=mengnan649/artex
+ARTEX_GATEWAY_IMAGE=mengnan649/artex-gateway
+ARTEX_SANDBOX_IMAGE=mengnan649/artex-sandbox:latest
 ARTEX_TAG=latest
 ARTEX_HOST_DATA_DIR=/tmp/artex-digest-data
 ARTEX_GATEWAY_TOKEN=tok-gw
@@ -802,9 +802,9 @@ ENV
 
   # 12a. All four image digests match -> skip all pulls, still run compose up (config/compose-only upgrade)
   seed_image "postgres:16-alpine" "sha256:idpg" "$d_pg" "$d_pg"
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
-  seed_image "ruoji6/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
-  seed_image "ruoji6/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx"
+  seed_image "mengnan649/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
+  seed_image "mengnan649/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
+  seed_image "mengnan649/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx"
   : > "$STATE_STUB/docker.log"
   printf 'ok\n' > "$STATE_STUB/health_mode"
   ( cd "$DIG_DIR" && ARTEX_LANG=en ARTEX_SKIP_FIREWALL=1 bash -c '. ./scripts/deploy-lib.sh && deploy_with_rollback ""' ) >"$TMP_DIR/dig-same.out" 2>&1
@@ -815,21 +815,21 @@ ENV
   assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml up -d --remove-orphans" \
     "compose up must still run when images are skipped so compose/env changes recreate containers"
   assert_contains "$TMP_DIR/dig-same.out" "skipping pull: postgres:16-alpine" "logs skip for postgres"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex:latest" "logs skip for artex"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-gateway:latest" "logs skip for artex-gateway"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-sandbox:latest" "logs skip for artex-sandbox"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: mengnan649/artex:latest" "logs skip for artex"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: mengnan649/artex-gateway:latest" "logs skip for artex-gateway"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: mengnan649/artex-sandbox:latest" "logs skip for artex-sandbox"
 
   # 12b. Only artex, postgres, and sandbox digests changed -> pull ONLY those three, skip artex-gateway
   seed_image "postgres:16-alpine" "sha256:idpg" "$d_pg" "$d_pg_new"
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex_new"
-  seed_image "ruoji6/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
-  seed_image "ruoji6/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx_new"
+  seed_image "mengnan649/artex:latest" "sha256:idartex" "$d_artex" "$d_artex_new"
+  seed_image "mengnan649/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
+  seed_image "mengnan649/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx_new"
   : > "$STATE_STUB/docker.log"
   ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_docker_images' ) >"$TMP_DIR/dig-diff.out" 2>&1
   assert_contains "$STATE_STUB/docker.log" "pull postgres:16-alpine" "changed postgres digest must pull"
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex:latest" "changed artex digest must pull"
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex-sandbox:latest" "changed sandbox digest must pull"
-  if grep -Fq "pull ruoji6/artex-gateway:latest" "$STATE_STUB/docker.log"; then
+  assert_contains "$STATE_STUB/docker.log" "pull mengnan649/artex:latest" "changed artex digest must pull"
+  assert_contains "$STATE_STUB/docker.log" "pull mengnan649/artex-sandbox:latest" "changed sandbox digest must pull"
+  if grep -Fq "pull mengnan649/artex-gateway:latest" "$STATE_STUB/docker.log"; then
     fail "unchanged artex-gateway digest must not be pulled"
   fi
 
@@ -843,10 +843,10 @@ ENV
 
   # 12d. Fallback to docker manifest inspect -v when buildx is unavailable
   touch "$STATE_STUB/disable_buildx"
-  cat > "$STATE_STUB/remote_manifest/ruoji6_artex_latest" <<JSON
+  cat > "$STATE_STUB/remote_manifest/mengnan649_artex_latest" <<JSON
 [
   {
-    "Ref": "docker.io/ruoji6/artex:latest@sha256:aaaa",
+    "Ref": "docker.io/mengnan649/artex:latest@sha256:aaaa",
     "Descriptor": {
       "digest": "${d_artex}",
       "platform": { "architecture": "amd64", "os": "linux" }
@@ -857,17 +857,17 @@ ENV
   }
 ]
 JSON
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
+  seed_image "mengnan649/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex:latest' ) >"$TMP_DIR/dig-fb.out" 2>&1
-  if grep -Fq "pull ruoji6/artex:latest" "$STATE_STUB/docker.log"; then
+  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed mengnan649/artex:latest' ) >"$TMP_DIR/dig-fb.out" 2>&1
+  if grep -Fq "pull mengnan649/artex:latest" "$STATE_STUB/docker.log"; then
     fail "manifest inspect fallback must skip pull when digest matches"
   fi
   # When remote inspection fails completely, fail-safe and pull
-  rm -f "$STATE_STUB/remote_manifest/ruoji6_artex_latest"
+  rm -f "$STATE_STUB/remote_manifest/mengnan649_artex_latest"
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex:latest' ) >"$TMP_DIR/dig-fail.out" 2>&1
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex:latest" "failed remote inspect must conservatively fall back to docker pull"
+  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed mengnan649/artex:latest' ) >"$TMP_DIR/dig-fail.out" 2>&1
+  assert_contains "$STATE_STUB/docker.log" "pull mengnan649/artex:latest" "failed remote inspect must conservatively fall back to docker pull"
   rm -f "$STATE_STUB/disable_buildx"
 )
 pass "digest-aware image pull skipping (same skips, changed pulls, --skip-pull, manifest fallback)"
@@ -885,7 +885,7 @@ pass "digest-aware image pull skipping (same skips, changed pulls, --skip-pull, 
   )
   git clone -q "$UP13" "$CL13"
   cat > "$CL13/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.32
 POSTGRES_PASSWORD=pw
 ENV

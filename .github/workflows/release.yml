@@ -188,6 +188,8 @@ jobs:
           - 沙箱执行环境：\`${DOCKER_IMAGE}-sandbox:${RELEASE_TAG}\`（同时提供 \`latest\`）
 
           程序包提供 Linux、macOS 的 AMD64 / ARM64 及 Windows AMD64，并附 \`SHA256SUMS\`。部署、容器沙箱升级与在线更新说明见本仓库 README。
+
+          本发行版为 \`NomadicZzz/ARTEX\` 下游构建：同步自上游 RuoJi6/ARTEX 并保留知识库功能。
           EOF
           } > /tmp/release-body.md
       - uses: softprops/action-gh-release@v2
@@ -208,6 +210,7 @@ jobs:
   # 直接依赖发布 job，保证 ZIP、校验文件和镜像全部发布成功后才更新 Demo。
   demo:
     needs: [prepare, release]
+    if: vars.DEMO_URL != ''
     uses: ./.github/workflows/demo.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}

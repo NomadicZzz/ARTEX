@@ -1,0 +1,113 @@
+name: sync-upstream
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要同步的上游标签（留空自动取 RuoJi6/ARTEX 最新正式版）"
+        required: false
+        type: string
+      force:
+        description: "即使已同步过同名标签也强制重新合并并发布"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      UPSTREAM_REPO: RuoJi6/ARTEX
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Resolve target upstream release
+        id: target
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_TAG" ]; then
+            tag="$REQUESTED_TAG"
+          else
+            tag="$(gh api "repos/${UPSTREAM_REPO}/releases/latest" --jq .tag_name)"
+          fi
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "上游标签不是正式版本：$tag" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Merge upstream release into main
+        id: merge
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPO}.git" "+refs/tags/${TAG}:refs/remotes/upstream-tags/${TAG}"
+          upstream_ref="refs/remotes/upstream-tags/${TAG}"
+          upstream_sha="$(git rev-parse "$upstream_ref")"
+
+          if [ "$FORCE" != "true" ] && git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            git fetch --no-tags origin "+refs/tags/${TAG}:refs/remotes/origin-tags/${TAG}"
+            fork_sha="$(git rev-parse "refs/remotes/origin-tags/${TAG}^{commit}")"
+            if [ "$fork_sha" != "$upstream_sha" ] && git merge-base --is-ancestor "$upstream_ref" "$fork_sha"; then
+              echo "本仓库标签 ${TAG} 已包含上游 ${TAG} 与知识库改动，跳过同步"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          if git merge-base --is-ancestor "$upstream_ref" HEAD; then
+            echo "上游 ${TAG} 已在 main 历史中，无需合并"
+          elif ! git merge --no-edit -m "merge upstream ${TAG}" "$upstream_ref"; then
+            git merge --abort || true
+            body=$(cat <<EOF
+          自动同步上游 \`${UPSTREAM_REPO}\` 的 \`${TAG}\` 时发生合并冲突，已中止本次同步且未推送任何更改。
+
+          手动处理步骤：
+          1. \`git fetch https://github.com/${UPSTREAM_REPO}.git +refs/tags/${TAG}:refs/remotes/upstream-tags/${TAG}\`
+          2. \`git merge --no-edit refs/remotes/upstream-tags/${TAG}\`，解决冲突后提交并推送 \`main\`
+          3. \`git tag -f ${TAG} HEAD && git push -f origin refs/tags/${TAG}\`
+          4. \`gh workflow run release.yml --ref main -f tag=${TAG}\` 发布含知识库的版本
+          EOF
+            )
+            existing="$(gh issue list --state open --search "上游同步失败 ${TAG} in:title" --json number --jq 'length')"
+            if [ "$existing" = "0" ]; then
+              gh issue create --title "上游同步失败 ${TAG}" --body "$body"
+            fi
+            exit 1
+          fi
+
+          git push origin HEAD:main
+          git tag -f "$TAG" HEAD
+          git push --force origin "refs/tags/${TAG}"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger KB release build
+        if: steps.merge.outputs.skip != 'true' && steps.merge.outcome == 'success'
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          gh workflow run release.yml --ref main -f "tag=${TAG}"
+          echo "已触发 release.yml 构建并发布含知识库的 ${TAG}"

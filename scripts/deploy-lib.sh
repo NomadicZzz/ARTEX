@@ -225,17 +225,17 @@ unpin_rollback_env(){
   cur="$(env_get ARTEX_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_UPSTREAM_IMAGE "$file")"
-    env_set ARTEX_IMAGE "${up:-ruoji6/artex}" "$file"
+    env_set ARTEX_IMAGE "${up:-mengnan649/artex}" "$file"
   fi
   cur="$(env_get ARTEX_GATEWAY_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_UPSTREAM_GATEWAY_IMAGE "$file")"
-    env_set ARTEX_GATEWAY_IMAGE "${up:-ruoji6/artex-gateway}" "$file"
+    env_set ARTEX_GATEWAY_IMAGE "${up:-mengnan649/artex-gateway}" "$file"
   fi
   cur="$(env_get ARTEX_SANDBOX_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_UPSTREAM_SANDBOX_IMAGE "$file")"
-    env_set ARTEX_SANDBOX_IMAGE "${up:-ruoji6/artex-sandbox:latest}" "$file"
+    env_set ARTEX_SANDBOX_IMAGE "${up:-mengnan649/artex-sandbox:latest}" "$file"
   fi
   cur="$(env_get ARTEX_TAG "$file")"
   if is_snapshot_tag "$cur"; then
@@ -389,9 +389,9 @@ prepare_env_for_docker(){
   local tag="${1:-}" file="${2:-.env}"
   init_base_env "$file"
   unpin_rollback_env "$file"
-  env_ensure ARTEX_IMAGE "ruoji6/artex" "$file"
-  env_ensure ARTEX_GATEWAY_IMAGE "ruoji6/artex-gateway" "$file"
-  env_ensure ARTEX_SANDBOX_IMAGE "ruoji6/artex-sandbox:latest" "$file"
+  env_ensure ARTEX_IMAGE "mengnan649/artex" "$file"
+  env_ensure ARTEX_GATEWAY_IMAGE "mengnan649/artex-gateway" "$file"
+  env_ensure ARTEX_SANDBOX_IMAGE "mengnan649/artex-sandbox:latest" "$file"
   env_set ARTEX_SANDBOX_MODE "docker" "$file"
   env_ensure ARTEX_SANDBOX_TRANSPARENT "true" "$file"
   env_ensure ARTEX_SANDBOX_ALLOW_NET_RAW "true" "$file"
@@ -523,7 +523,7 @@ validate_sandbox_compose(){
            "Detected legacy single-container ${file} (missing docker-socket-proxy / artex-gateway / ARTEX_SANDBOX_MODE); continuing would leave ARTEX in local mode."
     warn_l "请先更新 ${file} 再重试（git 部署请先执行 git pull --ff-only；非 git 部署可执行）：" \
            "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
-    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
+    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/NomadicZzz/ARTEX/%s/docker-compose.yml -o %s\n' \
       "$file" "$file" "$tag_hint" "$file" >&2
     die_l "已中止升级，避免误用旧版编排文件。" "Aborted to prevent running with an outdated compose file."
   fi
@@ -533,7 +533,7 @@ validate_sandbox_compose(){
            "Detected outdated ${file} using unauthenticated docker-socket-proxy; sync the latest ${file} before upgrading."
     warn_l "请先更新 ${file} 再重试（git 部署请先执行 git pull --ff-only；非 git 部署可执行）：" \
            "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
-    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
+    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/NomadicZzz/ARTEX/%s/docker-compose.yml -o %s\n' \
       "$file" "$file" "$tag_hint" "$file" >&2
     die_l "已中止升级，避免沿用不安全的 Docker 代理配置。" "Aborted to avoid running with an unhardened Docker proxy configuration."
   fi
@@ -754,7 +754,7 @@ create_deploy_snapshot(){
     fi
 
     sbx_ref="$(env_get ARTEX_SANDBOX_IMAGE .env)"
-    [ -n "$sbx_ref" ] || sbx_ref="ruoji6/artex-sandbox:latest"
+    [ -n "$sbx_ref" ] || sbx_ref="mengnan649/artex-sandbox:latest"
     if docker image inspect "$sbx_ref" >/dev/null 2>&1; then
       sbx_id="$(docker image inspect --format '{{.Id}}' "$sbx_ref" 2>/dev/null || true)"
       if snapshot_tag_image "$sbx_id" "artex-rollback/sandbox:${snap_id}"; then
@@ -886,8 +886,8 @@ restore_snapshot_images(){
   elif is_snapshot_tag "$cur_tag"; then
     # 快照里没有网关镜像（例如从无网关的旧版本升级失败）：依次尝试本机已有的
     # 当前目标版本、latest、以及任意一个本地网关镜像，避免 compose 去拉取/构建不存在的快照标签。
-    local gw_repo="${orig_gw:-ruoji6/artex-gateway}" fallback_gw="" cand
-    is_rollback_image_ref "$gw_repo" && gw_repo="ruoji6/artex-gateway"
+    local gw_repo="${orig_gw:-mengnan649/artex-gateway}" fallback_gw="" cand
+    is_rollback_image_ref "$gw_repo" && gw_repo="mengnan649/artex-gateway"
     for cand in \
       "$( [ -n "$orig_tag" ] && ! is_snapshot_tag "$orig_tag" && printf '%s:%s' "$gw_repo" "$orig_tag" )" \
       "${gw_repo}:latest" \
@@ -1013,8 +1013,8 @@ resolve_deploy_images(){
     imgs="$(docker compose -f "$compose_file" config --images 2>/dev/null | sed '/^[[:space:]]*$/d' || true)"
   fi
   if [ -z "$imgs" ]; then
-    artex_img="$(env_get ARTEX_IMAGE "$env_file")"; [ -n "$artex_img" ] || artex_img="ruoji6/artex"
-    gw_img="$(env_get ARTEX_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="ruoji6/artex-gateway"
+    artex_img="$(env_get ARTEX_IMAGE "$env_file")"; [ -n "$artex_img" ] || artex_img="mengnan649/artex"
+    gw_img="$(env_get ARTEX_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="mengnan649/artex-gateway"
     artex_tag="$(env_get ARTEX_TAG "$env_file")"; [ -n "$artex_tag" ] || artex_tag="latest"
     pg_img=""
     if [ -f "$compose_file" ]; then
@@ -1034,7 +1034,7 @@ resolve_deploy_images(){
     imgs="$(printf '%s\n%s:%s\n%s:%s\n' "$pg_img" "$artex_img" "$artex_tag" "$gw_img" "$artex_tag")"
   fi
   sbx_img="$(env_get ARTEX_SANDBOX_IMAGE "$env_file")"
-  [ -n "$sbx_img" ] || sbx_img="ruoji6/artex-sandbox:latest"
+  [ -n "$sbx_img" ] || sbx_img="mengnan649/artex-sandbox:latest"
   printf '%s\n%s\n' "$imgs" "$sbx_img" | awk 'NF && !seen[$0]++'
 }
 
