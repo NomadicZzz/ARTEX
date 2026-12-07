@@ -512,6 +512,113 @@ export interface TaskConstraint {
 }
 
 // ---- Findings ----
+export interface KBReference {
+  title?: string;
+  url: string;
+}
+
+export interface KBEntry {
+  id: number;
+  nkey: string;
+  external_id: string;
+  aliases?: string[];
+  source_keys?: string[];
+  origin: string;
+  kind: string;
+  vulnclass: string;
+  severity: string;
+  cvss_score?: number;
+  actively_exploited: boolean;
+  products: string[] | null;
+  affected_versions?: string;
+  tags?: string[];
+  title: string;
+  summary: string;
+  detection_guide?: string;
+  poc_snippet?: string;
+  remediation?: string;
+  references?: KBReference[] | null;
+  distilled?: boolean;
+  content_locked?: boolean;
+  published_at?: string;
+  enabled: boolean;
+  has_poc?: boolean;
+  matched_asset_count?: number;
+}
+
+export interface KBAssetHit {
+  asset_id: number;
+  type: string;
+  label: string;
+  matched_tech: string[] | null;
+}
+
+export interface KBFindingRef {
+  id: number;
+  name: string;
+  vulnclass: string;
+  severity: string;
+  summary: string;
+}
+
+export interface KBEntryDetail {
+  entry: KBEntry;
+  matched_assets: KBAssetHit[] | null;
+  related_findings: KBFindingRef[] | null;
+}
+
+export interface KBSource {
+  id: number;
+  key: string;
+  name: string;
+  kind: string;
+  enabled: boolean;
+  sync_interval_sec: number;
+  config: Record<string, unknown>;
+  api_key_set: boolean;
+  cursor: string;
+  last_sync_at?: string;
+  last_status: string;
+  last_error: string;
+  entry_count: number;
+  builtin: boolean;
+  /** 纯富化源：只补全已有条目，不会新增 CVE。 */
+  enrich_only?: boolean;
+}
+
+export interface KBSyncRun {
+  id: number;
+  source_id: number;
+  source_key?: string;
+  trigger_type: string;
+  status: string;
+  fetched_count: number;
+  upserted_count: number;
+  merged_count: number;
+  skipped_count?: number;
+  error: string;
+  started_at: string;
+  finished_at?: string;
+}
+
+export interface KBStats {
+  total: number;
+  kev: number;
+  methodology: number;
+  with_poc: number;
+  matched_entries: number;
+  matched_assets: number;
+}
+
+export interface KBReportParseResp {
+  files_processed: string[] | null;
+  format: string;
+  chunk_count: number;
+  used_llm: boolean;
+  llm_error?: string;
+  entries: KBEntry[] | null;
+}
+
 export type Severity = "critical" | "high" | "medium" | "low";
 
 // 漏洞处置状态:待处理 / 处理中 / 已确认 / 已处理 / 已修复 / 误报 / 忽略 / 重复 / 风险接受。
@@ -557,7 +664,56 @@ export interface Finding {
   source_task_id?: string;
   inherited?: boolean;
   assets?: FindingAsset[];
+  kb_entries?: FindingKBEntry[];
+  kb_distilled?: boolean;
+  distill_queued?: boolean;
   ts: string;
+}
+
+export interface FindingKBEntry {
+  id: number;
+  external_id?: string;
+  title: string;
+  severity: string;
+  kind: string;
+  has_poc: boolean;
+  from_distill?: boolean;
+}
+
+export interface FindingDistillDraft {
+  title: string;
+  kind: string;
+  vulnclass: string;
+  severity: string;
+  products: string[] | null;
+  tags?: string[] | null;
+  summary: string;
+  detection_guide: string;
+  poc_snippet: string;
+  remediation: string;
+  suggested_mode?: string;
+}
+
+export interface FindingDistillPreview {
+  finding_id: number;
+  suggested_mode: string;
+  target_kb_id?: number;
+  linked_kb_entries: FindingKBEntry[] | null;
+  draft: FindingDistillDraft;
+  redacted_traffic_count: number;
+}
+
+export interface FindingDistillResult {
+  finding_id: number;
+  mode?: string;
+  kb_entry_id?: number;
+  entry: KBEntry;
+}
+
+export interface FindingDistillBatchResult {
+  ok: { finding_id: number; kb_entry_id: number; mode: string }[] | null;
+  skipped: { finding_id: number; reason: string }[] | null;
+  errors: { finding_id: number; error: string }[] | null;
 }
 
 // FindingsPage 是发现列表的服务端分页响应。
@@ -1071,6 +1227,8 @@ export interface Settings {
   // worker/主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction;每 run 读一次,对
   // 之后启动的 run 生效。
   noa_compaction?: boolean;
+  // 漏洞状态变为已确认时，后台自动脱敏沉淀到知识库。缺省开启。
+  kb_auto_distill_on_confirm?: boolean;
   // ---- 漏洞 IM 推送（渠道本身是独立资源，见 /api/notify/*，这里只有三项全局配置）----
   notify_enabled?: boolean; // 推送总开关，默认开；用于维护期一键止血
   notify_public_base_url?: string; // 漏洞详情回链的外部访问地址；空=消息不带回链

@@ -75,6 +75,7 @@ type Server struct {
 	llmCfg    agent.Config // current LLM config (key not exposed)
 	llmOn     bool
 	llmProf   string // active LLM profile name (for llmrec tagging)
+	kbSync    *KBSyncer
 
 	// chatBusy guards the per-task main-agent run: the chat handler launches the
 	// agent on the server's background ctx (not the request ctx) and returns
@@ -281,6 +282,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter() // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
+		s.kbSync = newKBSyncer(s)
+		agent.KBOnDemand = s.kbSync.FetchCVE
+		agent.DistillFindingToKB = s.distillFindingToKB
+		go s.kbSync.Run(s.ctx)
 		// Calendar scheduler starts after persisted tasks are restored.
 		// 漏洞 IM 推送投递引擎。与 Scheduler 并列但独立：推送的实时性要求(3s)
 		// 与触发器的业务节奏不同，且两者失败互不牵连——推送卡住不该影响 agent 触发。
@@ -349,6 +354,7 @@ func (s *Server) Close() {
 		}
 	}
 }
+
 // Restored deadline and worker loops must inherit the same context as new tasks,
 // including the side-question checkpoint publisher installed during startup.
 func (s *Server) restoreTaskRuntimes() {
@@ -977,6 +983,9 @@ func (s *Server) Handler() http.Handler {
 	s.registerFindingTraffic(mux)
 	s.registerRepeater(mux)
 	mux.HandleFunc("GET /api/exploration/findings/{id}", s.getFinding)
+	mux.HandleFunc("POST /api/findings/batch-distill-kb", s.batchDistillFindingsKB)
+	mux.HandleFunc("POST /api/findings/{id}/distill-preview", s.previewFindingDistill)
+	mux.HandleFunc("POST /api/findings/{id}/distill-kb", s.distillFindingKB)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/lineage", s.findingLineage)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/deepen", s.deepenFinding)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/generate-report", s.generateFindingReport)
@@ -1138,6 +1147,24 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/mcp-server/tokens/{id}", s.deleteMCPServerToken)
 	mux.HandleFunc("GET /api/mcp-server/audit", s.listMCPServerAudit)
 	mux.HandleFunc("POST /api/mcp/{id}/refresh", s.pgRefreshMCP)
+	// 知识库 — 条目检索/沉淀、情报源同步、报告导入
+	mux.HandleFunc("GET /api/kb/stats", s.kbStats)
+	mux.HandleFunc("GET /api/kb/entries", s.kbSearch)
+	mux.HandleFunc("POST /api/kb/entries", s.kbCreateEntry)
+	mux.HandleFunc("GET /api/kb/entries/{id}", s.kbGetEntry)
+	mux.HandleFunc("PUT /api/kb/entries/{id}", s.kbUpdateEntry)
+	mux.HandleFunc("DELETE /api/kb/entries/{id}", s.kbDeleteEntry)
+	mux.HandleFunc("POST /api/kb/entries/{id}/distill", s.kbDistillEntry)
+	mux.HandleFunc("POST /api/kb/entries/{id}/create-verify-task", s.kbCreateVerifyTask)
+	mux.HandleFunc("POST /api/kb/import/parse-file", s.kbParseReportFile)
+	mux.HandleFunc("POST /api/kb/import", s.kbImport)
+	mux.HandleFunc("GET /api/kb/sources", s.kbListSources)
+	mux.HandleFunc("POST /api/kb/sources", s.kbCreateSource)
+	mux.HandleFunc("PUT /api/kb/sources/{id}", s.kbUpdateSource)
+	mux.HandleFunc("DELETE /api/kb/sources/{id}", s.kbDeleteSource)
+	mux.HandleFunc("POST /api/kb/sources/{id}/sync", s.kbSyncSource)
+	mux.HandleFunc("POST /api/kb/purge-hollow", s.kbPurgeHollow)
+	mux.HandleFunc("GET /api/kb/sync-runs", s.kbListSyncRuns)
 	// 资产同步 — ScopeSentry 数据源
 	mux.HandleFunc("GET /api/sync/scopesentry/status", s.syncSSStatus)
 	mux.HandleFunc("POST /api/sync/scopesentry/datasource", s.syncSSDatasource)
@@ -1232,6 +1259,7 @@ func (s *Server) Handler() http.Handler {
 	top.Handle("/", s.requireBasicAuth(root))
 	return s.blockSandboxAdminAccess(top)
 }
+
 // --- handlers ---
 
 // health requires the optional Basic Auth gate but no admin JWT, and exposes no application fingerprints.
@@ -1825,7 +1853,7 @@ type createTaskReq struct {
 	WorkerCount          int              `json:"worker_count,omitempty"`     // 本任务 Worker 数;0/省略=用全局默认;上限50
 	// InterceptRules 任务级资产拦截/允许规则(创建时录入,存 task_intercept_rules,不进全局表)。
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
-	ProxyRoute *ProxyRouteInput `json:"proxy_route,omitempty"` // 任务容器出口代理配置(inherit/direct/pool/proxy)
+	ProxyRoute     *ProxyRouteInput       `json:"proxy_route,omitempty"` // 任务容器出口代理配置(inherit/direct/pool/proxy)
 }
 
 // taskCreateError is a rejected task creation: an HTTP-style status plus a
@@ -2556,6 +2584,14 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 	}
 	assets := s.resolveAssetIDs(f.AssetIDs)
 	dto := findingFromDB(f, assets)
+	if rows, err := s.m.pg.ListKBEntriesByIDs(f.KBEntryIDs); err == nil {
+		for _, e := range rows {
+			dto.KBEntries = append(dto.KBEntries, FindingKBDTO{
+				ID: e.ID, ExternalID: e.ExternalID, Title: e.Title, Severity: e.Severity, Kind: e.Kind, HasPoC: e.HasPoC,
+				FromDistill: kbFromDistill(e),
+			})
+		}
+	}
 	cid, err := s.m.pg.FindingCaseID(f.ID)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -2770,14 +2806,15 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Status    *string `json:"status"`
-		Severity  *string `json:"severity"`
-		Name      *string `json:"name"`
-		VulnClass *string `json:"vulnclass"`
-		Summary   *string `json:"summary"`
-		Evidence  *string `json:"evidence"`
-		Report    *string `json:"report"`
-		Remark    *string `json:"remark"`
+		Status      *string `json:"status"`
+		Severity    *string `json:"severity"`
+		Name        *string `json:"name"`
+		VulnClass   *string `json:"vulnclass"`
+		Summary     *string `json:"summary"`
+		Evidence    *string `json:"evidence"`
+		Report      *string `json:"report"`
+		Remark      *string `json:"remark"`
+		AutoDistill *bool   `json:"auto_distill"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
@@ -2805,6 +2842,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var distillQueued bool
 	if body.Status != nil {
 		// 走带通知的版本：状态更新与「状态变更推送事件」在同一事务里落库，
 		// 避免出现状态已改而推送事件丢失的窗口。事件登记失败不影响状态更新，
@@ -2820,6 +2858,10 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		}
 		if !notified && from != *body.Status {
 			log.Printf("[notify] 状态变更事件未登记 finding=%d %s→%s（状态已更新）", id, from, *body.Status)
+		}
+		if *body.Status == db.FindingConfirmed && from != db.FindingConfirmed && s.kbSync != nil && s.autoDistillEnabled(body.AutoDistill) {
+			s.kbSync.EnqueueFindingDistill(id)
+			distillQueued = true
 		}
 	}
 	if body.Severity != nil {
@@ -2925,6 +2967,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 	if cid > 0 {
 		dto.CaseID = i64s(cid)
 	}
+	dto.DistillQueued = distillQueued
 	writeJSON(w, 200, dto)
 }
 
@@ -3851,14 +3894,14 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 		count = matched
 	}
 	writeJSON(w, 200, map[string]any{
-		"enabled":   s.m.TrafficEnabled(), // reflect the capture toggle
+		"enabled":             s.m.TrafficEnabled(), // reflect the capture toggle
 		"store_error_traffic": s.storeErrorTrafficEnabled(),
-		"proxy":     s.m.ProxyAddr(),
-		"count":     count,   // total recorded (unfiltered)
-		"total":     matched, // rows matching the current filter (for pagination)
-		"page":      page,
-		"size":      size,
-		"exchanges": trafficDTOs(ex),
+		"proxy":               s.m.ProxyAddr(),
+		"count":               count,   // total recorded (unfiltered)
+		"total":               matched, // rows matching the current filter (for pagination)
+		"page":                page,
+		"size":                size,
+		"exchanges":           trafficDTOs(ex),
 	})
 }
 
@@ -4094,6 +4137,8 @@ func (s *Server) settingsPayload() map[string]any {
 		// 实验功能:noa 模型驱动上下文压缩(默认关)。开启后平台接入的四类 agent 由 noa
 		// 接管上下文压缩,取代内置 compaction;每 run 读一次,对之后启动的 run 生效。
 		"noa_compaction": s.m.NoaCompactionEnabled(),
+		// 确认漏洞后自动脱敏沉淀进知识库。缺省开启；投递时读取，改完即时生效。
+		"kb_auto_distill_on_confirm": s.m.pg.GetBool(settingKBAutoDistill, true),
 		// 漏洞 IM 推送的全局项。渠道本身是独立资源，走 /api/notify/* 管理；
 		// 这里只放「作用于全部渠道」的三项。
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
@@ -4187,6 +4232,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
 		// 实验功能:noa 上下文压缩开关(默认关);每 run 读,对之后启动的 run 生效,无需重建 agent。
 		NoaCompaction *bool `json:"noa_compaction"`
+		// 确认漏洞后自动脱敏沉淀。缺省开启；投递时读取，改完即时生效。
+		KBAutoDistill *bool `json:"kb_auto_distill_on_confirm"`
 		// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
 		// 不需要重建 agent 或重启。
 		NotifyEnabled    *bool   `json:"notify_enabled"`
@@ -4224,6 +4271,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.NoaCompaction != nil {
 		// 每 run 读的解析器,切换即时对之后启动的 run 生效,无需 applyLLM 重建。
 		if err := s.m.SetNoaCompaction(*req.NoaCompaction); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.KBAutoDistill != nil {
+		if err := s.m.pg.SetBool(settingKBAutoDistill, *req.KBAutoDistill); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

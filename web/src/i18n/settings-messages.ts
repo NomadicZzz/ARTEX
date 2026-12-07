@@ -777,6 +777,7 @@ export const settingsMessages = {
     "operation constraints allow deny planner worker brute force",
   ],
   "settings.keywords.noa": ["实验 noa 压缩", "experimental noa compaction context compression"],
+  "settings.keywords.kbDistill": ["知识库 沉淀 确认 脱敏", "knowledge base distill confirm redact"],
   "settings.keywords.autoTitles": ["自动标题 任务 对话", "automatic titles task names conversations chat"],
   "settings.keywords.intelligence": ["任务情报 凭据 线索", "task intelligence credentials leads sensitive data"],
   "settings.keywords.webSearch": [
@@ -861,6 +862,16 @@ export const settingsMessages = {
     "连接失败与 DNS 错误流量默认不落库；如需排查，可在「代理与出口」或「流量」页随时开启。",
     "Connection and DNS error traffic is dropped by default; enable it anytime in Proxy & Egress or Traffic.",
   ],
+  "settings.kbDistillTitle": ["确认后自动沉淀", "Auto-distill on confirm"],
+  "settings.kbDistillHelp": [
+    "默认开启。把漏洞状态改为已确认时，后台会脱敏流量和凭据，并按关联知识条目自动补充或新建实战条目。详情页的手动沉淀不受这个开关影响。",
+    "Enabled by default. When a finding is marked confirmed, the backend redacts traffic and credentials, then enriches the linked knowledge entry or creates a new field-tested one. Manual distilling on the detail page is unaffected.",
+  ],
+  "settings.kbDistillState": ["漏洞确认状态", "Finding confirmation"],
+  "settings.kbDistillOn": ["已开启 · 确认后后台沉淀", "On · distills in the background after confirmation"],
+  "settings.kbDistillOff": ["已关闭 · 仅手动沉淀", "Off · manual distilling only"],
+  "settings.kbDistillEnabled": ["已开启确认后自动沉淀", "Auto-distill on confirm enabled"],
+  "settings.kbDistillDisabled": ["已关闭确认后自动沉淀", "Auto-distill on confirm disabled"],
   "settings.automationTitle": ["自动化与实验功能", "Automation & experimental"],
   "settings.automationHelp": [
     "管理任务/对话自动命名与实验性上下文压缩策略。",

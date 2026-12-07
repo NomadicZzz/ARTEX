@@ -1186,6 +1186,241 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     };
   }
 
+  // ── knowledge base ──
+  if (path === "/kb/stats" && m === "GET") {
+    return { total: 2, kev: 1, methodology: 1, with_poc: 1, matched_entries: 1, matched_assets: 1 };
+  }
+  if (path === "/kb/entries" && m === "GET") {
+    const items = [
+      {
+        id: 1,
+        nkey: "cve:CVE-2021-44228",
+        external_id: "CVE-2021-44228",
+        origin: "synced",
+        kind: "cve",
+        vulnclass: "rce",
+        severity: "critical",
+        actively_exploited: true,
+        products: ["log4j"],
+        title: "Apache Log4j 远程代码执行",
+        summary: "公开在野利用线索。命中本身不是漏洞证据。",
+        enabled: true,
+        has_poc: true,
+        matched_asset_count: 1,
+      },
+      {
+        id: 2,
+        nkey: "method:upload-check",
+        external_id: "",
+        origin: "manual",
+        kind: "checklist",
+        vulnclass: "upload",
+        severity: "info",
+        actively_exploited: false,
+        products: [],
+        title: "文件上传检查清单",
+        summary: "授权测试时核对类型、路径和解析链。",
+        enabled: true,
+        has_poc: false,
+        matched_asset_count: 0,
+      },
+    ];
+    const qtext = (q.get("q") ?? "").toLowerCase();
+    const filtered = items.filter((item) => !qtext || `${item.title} ${item.external_id}`.toLowerCase().includes(qtext));
+    const limit = Math.max(1, Number(q.get("limit") || 20));
+    const offset = Math.max(0, Number(q.get("offset") || 0));
+    return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+  }
+  if (seg[0] === "kb" && seg[1] === "entries" && seg[2] && m === "GET") {
+    return {
+      entry: {
+        id: Number(seg[2]),
+        nkey: "cve:CVE-2021-44228",
+        external_id: "CVE-2021-44228",
+        origin: "synced",
+        kind: "cve",
+        vulnclass: "rce",
+        severity: "critical",
+        actively_exploited: true,
+        products: ["log4j"],
+        title: "Apache Log4j 远程代码执行",
+        summary: "公开线索",
+        detection_guide: "对照版本后在授权目标上真实触发。命中不是证据。",
+        poc_snippet: "id: CVE-2021-44228",
+        enabled: true,
+        has_poc: true,
+        matched_asset_count: 1,
+      },
+      matched_assets: [{ asset_id: 11, type: "service", label: "https://app.example", matched_tech: ["log4j"] }],
+      related_findings: [],
+    };
+  }
+  if (path === "/kb/entries" && m === "POST") {
+    return { id: 9, title: String(b.title ?? "未命名"), nkey: "method:manual", origin: "manual", kind: "methodology" };
+  }
+  if (seg[0] === "kb" && seg[1] === "entries" && seg[3] === "distill" && m === "POST") {
+    return { id: Number(seg[2]), detection_guide: "演示：这是整理后的检测思路，不是利用步骤。", distilled: true };
+  }
+  if (seg[0] === "kb" && seg[1] === "entries" && seg[3] === "create-verify-task" && m === "POST") {
+    const ids = Array.isArray(b.asset_ids) ? b.asset_ids : [];
+    if (ids.length === 0) throw new Error("至少选择一个资产");
+    return { task_id: "9001", paused: true, message: "验证任务已创建并暂停。请到任务页确认后手动开始，系统不会自动发包。" };
+  }
+  if (path === "/kb/import/parse-file" && m === "POST") {
+    return {
+      files_processed: ["示例渗透报告.docx"],
+      format: "docx",
+      chunk_count: 2,
+      used_llm: false,
+      llm_error: "未配置可用 LLM 或调用超时，已降级为章节规则提取",
+      entries: [
+        {
+          id: 0,
+          nkey: "method:spring-boot-actuator-heapdump",
+          external_id: "",
+          origin: "manual",
+          kind: "methodology",
+          vulnclass: "info_leak",
+          severity: "high",
+          actively_exploited: false,
+          products: ["spring-boot"],
+          tags: ["actuator", "heapdump"],
+          title: "Spring Boot Actuator Heapdump 敏感信息泄露排查",
+          summary: "未授权访问 heapdump 可能泄露内存中的凭据与配置。",
+          detection_guide: "在授权目标上请求 /actuator/heapdump，确认是否直接返回堆转储。",
+          poc_snippet: "GET /actuator/heapdump HTTP/1.1\nHost: <target-host>",
+          remediation: "关闭 heapdump 端点，或仅对管理网开放并要求认证。",
+          distilled: true,
+          enabled: true,
+        },
+        {
+          id: 0,
+          nkey: "poc:sql-injection-login",
+          external_id: "",
+          origin: "manual",
+          kind: "poc",
+          vulnclass: "sqli",
+          severity: "critical",
+          actively_exploited: false,
+          products: ["mysql"],
+          tags: ["sqli"],
+          title: "登录接口 SQL 注入验证",
+          summary: "用户名参数被拼进查询，报错或布尔差异可判断注入点。",
+          detection_guide: "对比正常用户名与带引号的用户名，观察响应差异。不要使用破坏性语句。",
+          poc_snippet: "POST /login HTTP/1.1\nHost: <target-host>\n\nusername=admin'",
+          remediation: "使用参数化查询，并关闭数据库错误回显。",
+          distilled: true,
+          enabled: true,
+        },
+      ],
+    };
+  }
+  if (path === "/kb/import" && m === "POST") return { imported: 1, ids: [9] };
+  if (path === "/kb/sources" && m === "POST") {
+    return {
+      id: 99,
+      key: String(b.key ?? "custom"),
+      name: String(b.name ?? "自定义源"),
+      kind: String(b.kind ?? "rss"),
+      enabled: b.enabled !== false,
+      sync_interval_sec: Number(b.sync_interval_sec ?? 86400),
+      config: (b.config as Record<string, unknown>) ?? {},
+      api_key_set: false,
+      cursor: "",
+      last_status: "",
+      last_error: "",
+      entry_count: 0,
+      builtin: false,
+    };
+  }
+  if (path === "/kb/sources" && m === "GET") {
+    return {
+      sources: [
+        {
+          id: 1,
+          key: "cisa_kev",
+          name: "CISA KEV 在野利用库",
+          kind: "cisa_kev",
+          enabled: true,
+          sync_interval_sec: 21600,
+          config: {},
+          api_key_set: false,
+          cursor: "",
+          last_status: "ok",
+          last_error: "",
+          entry_count: 1,
+          builtin: true,
+        },
+        {
+          id: 2,
+          key: "nvd_cve",
+          name: "NVD CVE API 2.0",
+          kind: "nvd",
+          enabled: true,
+          sync_interval_sec: 21600,
+          config: { min_severity: "high", since_days: 120 },
+          api_key_set: false,
+          cursor: "",
+          last_status: "ok",
+          last_error: "",
+          entry_count: 0,
+          builtin: true,
+          enrich_only: true,
+        },
+      ],
+    };
+  }
+  if (path === "/kb/purge-hollow" && m === "POST") return { purged_count: 12 };
+  if (seg[0] === "kb" && seg[1] === "sources" && seg[3] === "sync" && m === "POST") return { status: "started" };
+  if (seg[0] === "kb" && seg[1] === "sources" && seg[2] && m === "PUT") return { id: Number(seg[2]), ...(b as object) };
+  if (seg[0] === "kb" && seg[1] === "sources" && seg[2] && m === "DELETE") return { ok: true };
+  if (path === "/kb/sync-runs" && m === "GET") return { runs: [] };
+  if (path === "/findings/batch-distill-kb" && m === "POST") {
+    const ids = Array.isArray(b.finding_ids) ? b.finding_ids : [];
+    return {
+      ok: ids.slice(0, 10).map((id) => ({ finding_id: Number(id), kb_entry_id: 8, mode: "new_entry" })),
+      skipped: [],
+      errors: [],
+    };
+  }
+  if (seg[0] === "findings" && seg[2] === "distill-preview" && m === "POST") {
+    return {
+      finding_id: Number(seg[1]),
+      suggested_mode: "new_entry",
+      target_kb_id: 0,
+      linked_kb_entries: [],
+      redacted_traffic_count: 0,
+      draft: {
+        title: "由漏洞沉淀",
+        kind: "methodology",
+        vulnclass: "信息泄露",
+        severity: "high",
+        products: [],
+        summary: "脱敏后的检测摘要",
+        detection_guide: "对照同类接口的鉴权与错误回显。",
+        poc_snippet: "",
+        remediation: "",
+        suggested_mode: "new_entry",
+      },
+    };
+  }
+  if (seg[0] === "findings" && seg[2] === "distill-kb" && m === "POST") {
+    const draft = (b.draft ?? {}) as { title?: string };
+    return {
+      finding_id: Number(seg[1]),
+      mode: String(b.mode ?? "new_entry"),
+      kb_entry_id: 8,
+      entry: {
+        id: 8,
+        title: draft.title || "由漏洞沉淀",
+        nkey: `finding:${seg[1]}`,
+        origin: "finding_distilled",
+        kind: "methodology",
+        severity: "high",
+      },
+    };
+  }
+
   // ── auth：让 demo 直接进主界面 ──
   if (path === "/auth/status") return { initialized: true };
   if (path === "/auth/login" || path === "/auth/init") return { token: "mock-demo" };
