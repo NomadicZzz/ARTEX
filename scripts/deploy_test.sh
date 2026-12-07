@@ -115,7 +115,7 @@ printf 'sha256:old0332gw\n' > "$STATE_STUB/images/sha256_old0332gw"
 printf 'sha256:old0332gw\n' > "$STATE_STUB/images/ruoji6_artex-gateway_latest"
 printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/sha256_old0332sbx"
 printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/ruoji6_artex-sandbox_latest"
-printf 'ruoji6/artex:v0.3.32\n' > "$STATE_STUB/artex_image_ref"
+printf 'mengnan649/artex:v0.3.32\n' > "$STATE_STUB/artex_image_ref"
 printf 'sha256:old0332artex\n' > "$STATE_STUB/artex_image_id"
 printf 'ok\n' > "$STATE_STUB/health_mode"
 
@@ -151,7 +151,7 @@ case "${1:-}" in
         exit 0 ;;
       up)
         if [ "$cfile" = "docker-compose.yml" ]; then
-          printf 'ruoji6/artex:latest\n' > "$STATE/artex_image_ref"
+          printf 'mengnan649/artex:latest\n' > "$STATE/artex_image_ref"
           printf 'sha256:new0333artex\n' > "$STATE/artex_image_id"
           printf 'sha256:new0333artex\n' > "$STATE/images/sha256_new0333artex"
           printf 'sha256:new0333gw\n' > "$STATE/images/sha256_new0333gw"
@@ -212,7 +212,7 @@ case "${1:-}" in
       cid-artex:*Config.Image*) cat "$STATE/artex_image_ref" ;;
       cid-artex:*.Image*)       cat "$STATE/artex_image_id" ;;
       cid-artex:*State.Status*) echo "running" ;;
-      cid-gw:*Config.Image*)    echo "ruoji6/artex-gateway:latest" ;;
+      cid-gw:*Config.Image*)    echo "mengnan649/artex-gateway:latest" ;;
       cid-gw:*.Image*)          echo "sha256:old0332gw" ;;
       cid-pg:*State.Running*)   echo "true" ;;
     esac
@@ -260,7 +260,7 @@ chmod +x "$BIN_STUB/curl"
 
 # Create legacy .env (no ARTEX_HOST_DATA_DIR, no ARTEX_GATEWAY_TOKEN)
 cat > "$WORK/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.32
 POSTGRES_USER=artex
 POSTGRES_PASSWORD=legacy-secret-pw
@@ -295,7 +295,7 @@ assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_HOST_DATA_
 outside_perm="$(stat -f '%Lp' "$OUTSIDE_FILE" 2>/dev/null || stat -c '%a' "$OUTSIDE_FILE")"
 assert_eq "$outside_perm" "400" "symlink target permissions must not be modified"
 snap_upg="$(cat "$WORK/.artex-deploy/latest")"
-assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "ARTEX_IMAGE_REF=ruoji6/artex:v0.3.32" "upgrade snapshot records v0.3.32 image"
+assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "ARTEX_IMAGE_REF=mengnan649/artex:v0.3.32" "upgrade snapshot records v0.3.32 image"
 assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "HAS_PG_DUMP=1" "upgrade snapshot includes PG dump"
 assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml up -d --remove-orphans" "started compose"
 pass "upgrade + legacy workspace permission migration"
@@ -319,8 +319,8 @@ printf 'ok\n' > "$STATE_STUB/health_mode"
   cd "$WORK"
   ./update.sh --upgrade --tag v0.3.34 --skip-git-pull --yes
 )
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "ruoji6/artex" "post-rollback upgrade unpinned artex-rollback/* image"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "ruoji6/artex-gateway" "post-rollback upgrade unpinned gateway image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "mengnan649/artex" "post-rollback upgrade unpinned artex-rollback/* image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "mengnan649/artex-gateway" "post-rollback upgrade unpinned gateway image"
 assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "v0.3.34" "post-rollback upgrade applied requested tag"
 pass "post-rollback upstream unpinning"
 
@@ -362,18 +362,18 @@ services:
   postgres:
     image: postgres:16-alpine
   artex:
-    image: ruoji6/artex:v0.3.32
+    image: mengnan649/artex:v0.3.32
 YML
 if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=Asia/Shanghai ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-zh.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (zh)"
 fi
 assert_contains "$TMP_DIR/legacy-zh.err" "旧版单容器编排" "zh error mentions legacy compose"
-assert_contains "$TMP_DIR/legacy-zh.err" "RuoJi6/ARTEX/v0.3.35/docker-compose.yml" "zh error includes exact sync URL"
+assert_contains "$TMP_DIR/legacy-zh.err" "NomadicZzz/ARTEX/v0.3.35/docker-compose.yml" "zh error includes exact sync URL"
 if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=UTC ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-en.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (en)"
 fi
 assert_contains "$TMP_DIR/legacy-en.err" "Detected legacy single-container" "en error mentions legacy compose"
-assert_contains "$TMP_DIR/legacy-en.err" "RuoJi6/ARTEX/v0.3.35/docker-compose.yml" "en error includes exact sync URL"
+assert_contains "$TMP_DIR/legacy-en.err" "NomadicZzz/ARTEX/v0.3.35/docker-compose.yml" "en error includes exact sync URL"
 pass "legacy docker-compose.yml rejection + compose snapshot backup"
 
 # 4. Sandbox subnet auto-selection (no manual .env editing required)
@@ -448,9 +448,9 @@ snap="20261205-020108-upgrade"
 printf 'sha256:rbartex\n' > "$STATE_STUB/images/artex-rollback_artex_${snap}"
 printf 'sha256:gw0335\n' > "$STATE_STUB/images/ruoji6_artex-gateway_v0.3.35"
 rm -f "$STATE_STUB/images/ruoji6_artex-gateway_latest"
-printf 'ARTEX_IMAGE=ruoji6/artex\nARTEX_TAG=v0.3.35\nARTEX_GATEWAY_IMAGE=ruoji6/artex-gateway\n' > "$RB/.env"
+printf 'ARTEX_IMAGE=mengnan649/artex\nARTEX_TAG=v0.3.35\nARTEX_GATEWAY_IMAGE=mengnan649/artex-gateway\n' > "$RB/.env"
 cat > "$RB/meta.env" <<META
-ARTEX_IMAGE_REF=ruoji6/artex:v0.3.34
+ARTEX_IMAGE_REF=mengnan649/artex:v0.3.34
 ARTEX_ROLLBACK_TAG=artex-rollback/artex:${snap}
 GATEWAY_IMAGE_REF=
 GATEWAY_ROLLBACK_TAG=
@@ -487,7 +487,7 @@ cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall
 )
 git clone -q "$UPSTREAM" "$CLONE"
 cat > "$CLONE/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
+ARTEX_IMAGE=mengnan649/artex
 ARTEX_TAG=v0.3.32
 POSTGRES_PASSWORD=pw
 ENV

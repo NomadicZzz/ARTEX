@@ -15,6 +15,13 @@
 - **知识库在本基线上完整可用**：检索与资产碰撞、七个内置情报源同步、已确认漏洞脱敏沉淀、渗透报告上传拆解、知识库一键创建暂停态验证任务，以及 `search_knowledge` / `get_knowledge_detail` / `match_asset_vulns` / `distill_finding_to_kb` 四个 agent 工具，全部接到新的沙箱执行链与设置页结构上。
 - **知识库界面补齐中英文**：知识库页与漏洞沉淀面板此前只有中文，现按本基线的国际化约定登记界面资源，随语言切换更新；模块级标签改为按 key 取值，避免切换语言后停留在旧语言。
 
+### 部署与发布
+
+#### 修改的功能
+
+- **发布源与镜像改到本仓**：一键更新检查 `NomadicZzz/ARTEX` 的 Release；三个镜像发布为 `mengnan649/artex`、`mengnan649/artex-gateway`、`mengnan649/artex-sandbox`（均含 `latest`，Linux AMD64 / ARM64）。`docker-compose.yml`、`.env.example`、部署脚本与沙箱页的升级命令同步改用本仓地址，不再依赖上游仓库与镜像存续。
+- **未配置在线 Demo 时跳过该步骤**：Demo 是可选的公开演示站，缺少 Vercel 配置不再把整条发布流水线标红。
+
 ### 引入的上游二开功能
 
 #### 容器沙箱与出口管控

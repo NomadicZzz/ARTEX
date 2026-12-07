@@ -110,7 +110,7 @@ The release workflow directly calls `demo.yml` because releases created with `GI
 ### Option 1: One-Click Install Script (Recommended)
 
 ```bash
-git clone https://github.com/RuoJi6/ARTEX.git
+git clone https://github.com/NomadicZzz/ARTEX.git
 cd ARTEX
 ./install.sh
 ```
@@ -130,14 +130,14 @@ Once started, open **http://localhost:8787** (first visit redirects to `/setup` 
 ### Option 2: Docker Compose (Manual)
 
 ```bash
-git clone https://github.com/RuoJi6/ARTEX.git
+git clone https://github.com/NomadicZzz/ARTEX.git
 cd ARTEX
 cp .env.example .env          # Set POSTGRES_PASSWORD, ARTEX_HOST_DATA_DIR, ARTEX_GATEWAY_TOKEN
 docker compose up -d          # Starts postgres + docker-socket-proxy + artex + artex-gateway
 # → http://localhost:8787
 ```
 
-All images support `linux/amd64` and `linux/arm64`: `ruoji6/artex:<tag>` + `ruoji6/artex-gateway:<tag>` + `ruoji6/artex-sandbox:<tag>` (default `latest`).
+All images support `linux/amd64` and `linux/arm64`: `mengnan649/artex:<tag>` + `mengnan649/artex-gateway:<tag>` + `mengnan649/artex-sandbox:<tag>` (default `latest`).
 
 #### Memory & Process Protection
 
@@ -150,7 +150,7 @@ Remote MCP servers can use `http` (Streamable HTTP) or `sse` (legacy SSE) in Sys
 
 ### Option 3: Prebuilt Binaries (Releases)
 
-Download the archive for your platform from [Releases](https://github.com/RuoJi6/ARTEX/releases). Extracting gives `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`. Choose `linux-arm64` for Linux ARM64 (including ARM64 Kali) or `linux-amd64` for x86_64:
+Download the archive for your platform from [Releases](https://github.com/NomadicZzz/ARTEX/releases). Extracting gives `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`. Choose `linux-arm64` for Linux ARM64 (including ARM64 Kali) or `linux-amd64` for x86_64:
 
 ```bash
 cp config.example.json config.json   # Configure database connection
@@ -212,7 +212,7 @@ Under **System Settings → System & Account → Backup & Migration**:
 
 Open **System Settings** (`/system/settings`) and use the **Version and Updates** card to check and install updates without logging into the server.
 
-Builds from this repository check the latest stable GitHub Release on `RuoJi6/ARTEX`, skipping drafts and pre-releases. Legacy upstream builds point to the original repository, so the first switch requires manually installing a build from this repository; subsequent higher semver releases can be upgraded directly in the UI. Pushing to `main` or pushing a tag without publishing a GitHub Release does not produce an installable update.
+Builds from this repository check the latest stable GitHub Release on `NomadicZzz/ARTEX`, skipping drafts and pre-releases. Legacy upstream builds point to the original repository, so the first switch requires manually installing a build from this repository; subsequent higher semver releases can be upgraded directly in the UI. Pushing to `main` or pushing a tag without publishing a GitHub Release does not produce an installable update.
 
 Clicking **Update** downloads the platform package → verifies `SHA256SUMS` → smoke-tests the new binary with `-h` → stages `artex.new` → exits so `start.sh` / `start.bat` restarts and swaps the binary. The UI automatically waits for the new version and refreshes.
 
@@ -258,7 +258,7 @@ curl --fail http://127.0.0.1:8787/api/health
 docker compose logs --tail=50 artex
 ```
 
-Keep the original deployment directory and Compose project name so `./data`, `./skills`, and the PostgreSQL volume remain attached. After migration, ARTEX checks `RuoJi6/ARTEX` for online updates.
+Keep the original deployment directory and Compose project name so `./data`, `./skills`, and the PostgreSQL volume remain attached. After migration, ARTEX checks `NomadicZzz/ARTEX` for online updates.
 
 For an initial binary-only migration of an existing ARM64 container (e.g. `artex-artex-1`), verify the downloaded zip against `SHA256SUMS`, back up `/app/artex`, and replace it:
 
@@ -304,13 +304,13 @@ Before every upgrade, the script automatically creates a rollback snapshot under
 ```bash
 cd ARTEX
 git pull                       # Update compose / scripts (optional)
-docker compose pull && docker pull "${ARTEX_SANDBOX_IMAGE:-ruoji6/artex-sandbox:latest}"
+docker compose pull && docker pull "${ARTEX_SANDBOX_IMAGE:-mengnan649/artex-sandbox:latest}"
 docker compose up -d --remove-orphans
 ```
 
 ### Option 4: Prebuilt Binaries (Releases)
 
-Download the new zip from [Releases](https://github.com/RuoJi6/ARTEX/releases), stop the running process, overwrite `artex` and `skills/` (keeping `config.json` and `data/`), and restart:
+Download the new zip from [Releases](https://github.com/NomadicZzz/ARTEX/releases), stop the running process, overwrite `artex` and `skills/` (keeping `config.json` and `data/`), and restart:
 
 ```bash
 cp -r <extracted-dir>/skills ./ && cp <extracted-dir>/artex ./

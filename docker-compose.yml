@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
 
   artex:
-    image: ${ARTEX_IMAGE:-ruoji6/artex}:${ARTEX_TAG:-latest}
+    image: ${ARTEX_IMAGE:-mengnan649/artex}:${ARTEX_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,7 +60,7 @@ services:
       # 沙箱容器隔离配置（子 Agent 的 Bash / 文件 / 脚本 / Playwright 在独立容器内执行）
       ARTEX_SANDBOX_MODE: ${ARTEX_SANDBOX_MODE:-docker}
       ARTEX_DOCKER_HOST: ${ARTEX_DOCKER_HOST:-http://docker-socket-proxy:2375}
-      ARTEX_SANDBOX_IMAGE: ${ARTEX_SANDBOX_IMAGE:-ruoji6/artex-sandbox:latest}
+      ARTEX_SANDBOX_IMAGE: ${ARTEX_SANDBOX_IMAGE:-mengnan649/artex-sandbox:latest}
       ARTEX_SANDBOX_NETWORK: ${ARTEX_SANDBOX_NETWORK:-artex-sandbox}
       ARTEX_SANDBOX_RUNTIME: ${ARTEX_SANDBOX_RUNTIME:-}
       # auto 自动探测 artex-sandbox 网桥网关地址（如 http://172.30.0.1:8788），兼容 enable_icc=false
@@ -106,7 +106,7 @@ services:
   # 独立透明代理网关（#218 Phase 3）：仅本容器持有 CAP_NET_ADMIN，接管 artex-sandbox 网桥的
   # 全部 TCP / DNS / UDP 流量并阻断直连外网 NAT，沙箱容器继续保持非 root + CapDrop: ALL。
   artex-gateway:
-    image: ${ARTEX_GATEWAY_IMAGE:-ruoji6/artex-gateway}:${ARTEX_TAG:-latest}
+    image: ${ARTEX_GATEWAY_IMAGE:-mengnan649/artex-gateway}:${ARTEX_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile.gateway

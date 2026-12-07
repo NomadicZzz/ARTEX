@@ -208,6 +208,8 @@ jobs:
   # 直接依赖发布 job，保证 ZIP、校验文件和镜像全部发布成功后才更新 Demo。
   demo:
     needs: [prepare, release]
+    # 未配置 Vercel 就跳过：Demo 是可选的公开演示站，不该让它的缺失把整条发布流水线标红。
+    if: vars.DEMO_URL != ''
     uses: ./.github/workflows/demo.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}

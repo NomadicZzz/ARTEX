@@ -40,6 +40,7 @@ const ContainerCACertPath = "/etc/artex/ca.crt"
 // is mounted read-only so static Go binaries and system TLS libraries trust the
 // recording proxy without needing root or runtime update-ca-certificates (#218 Phase 3).
 const ContainerSystemCABundlePath = "/etc/ssl/certs/ca-certificates.crt"
+
 // Target identifies a logical sandbox instance.
 type Target struct {
 	Scope   Scope
@@ -112,7 +113,7 @@ func ConfigFromEnv(dataDir, caCertPath string) Config {
 	}
 	image := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_IMAGE"))
 	if image == "" {
-		image = "ruoji6/artex-sandbox:latest"
+		image = "mengnan649/artex-sandbox:latest"
 	}
 	network := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_NETWORK"))
 	if network == "" {

@@ -191,7 +191,7 @@ export default function SandboxPage() {
     "  mkdir -p scripts",
     "  if [ -f docker-compose.yml ]; then cp docker-compose.yml docker-compose.yml.bak; fi",
     "  for f in docker-compose.yml update.sh scripts/deploy-lib.sh scripts/artex-sandbox-firewall.sh; do",
-    `    curl -fsSL "https://raw.githubusercontent.com/RuoJi6/ARTEX/${upgradeTag}/$f" -o "$f"`,
+    `    curl -fsSL "https://raw.githubusercontent.com/NomadicZzz/ARTEX/${upgradeTag}/$f" -o "$f"`,
     "  done",
     "  chmod +x update.sh scripts/deploy-lib.sh scripts/artex-sandbox-firewall.sh",
     `) && ./update.sh --upgrade --tag ${upgradeTag} --skip-git-pull`,
@@ -843,7 +843,7 @@ export default function SandboxPage() {
                         formDirtyRef.current = true;
                         setImage(e.target.value);
                       }}
-                      placeholder="ruoji6/artex-sandbox:latest"
+                      placeholder="mengnan649/artex-sandbox:latest"
                     />
                   </div>
                   <div className="space-y-1">
