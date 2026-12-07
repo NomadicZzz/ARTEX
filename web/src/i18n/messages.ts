@@ -51,6 +51,7 @@ export const messages = {
   "nav.commands": ["工具执行", "Tool executions"],
   "nav.llm-records": ["LLM 录制", "LLM recordings"],
   "nav.assets": ["资产", "Assets"],
+  "nav.knowledge": ["知识库", "Knowledge base"],
   "nav.sync": ["资产同步", "Asset sync"],
   "nav.workspace": ["工作空间", "Workspace"],
   "nav.llm": ["LLM", "LLM"],
