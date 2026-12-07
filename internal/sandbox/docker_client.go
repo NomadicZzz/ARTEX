@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
-const dockerAPIVersion = "/v1.43"
+// dockerAPIVersion 是请求路径里的默认 API 版本。Docker 29 起 daemon 拒绝低于
+// 1.44 的请求，写死旧版本会让 Ping 直接 400、沙箱全线不可用。Ping 会按 daemon
+// 返回的 API-Version 头改写 apiVersion，这里的常量只作协商前的起点。
+const dockerAPIVersion = "/v1.44"
 
 // dockerClient is a minimal, zero-dependency Docker Engine HTTP client supporting
 // both Unix domain sockets (unix:///var/run/docker.sock) and TCP endpoints
@@ -26,6 +29,20 @@ type dockerClient struct {
 	scheme  string // "unix" or "tcp"
 	address string // socket path or host:port
 	http    *http.Client
+	// apiMu 守卫 apiVersion：Ping 在启动 reconcile 与 HTTP 处理里并发调用。
+	apiMu      sync.RWMutex
+	apiVersion string // "/v1.xx"；空表示用 dockerAPIVersion 默认值
+}
+
+// apiPrefix 返回当前生效的版本前缀。
+func (c *dockerClient) apiPrefix() string {
+	c.apiMu.RLock()
+	v := c.apiVersion
+	c.apiMu.RUnlock()
+	if v == "" {
+		return dockerAPIVersion
+	}
+	return v
 }
 
 func newDockerClient(dockerHost string) (*dockerClient, error) {
@@ -85,7 +102,7 @@ func (c *dockerClient) doJSON(ctx context.Context, method, path string, reqBody,
 		}
 		bodyReader = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, "http://docker"+dockerAPIVersion+path, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, "http://docker"+c.apiPrefix()+path, bodyReader)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -97,6 +114,13 @@ func (c *dockerClient) doJSON(ctx context.Context, method, path string, reqBody,
 		return 0, nil, err
 	}
 	defer resp.Body.Close()
+	// daemon 在每个响应里回它实际支持的 API 版本；据此对齐后续请求前缀，
+	// 免得写死的版本在新 daemon 上被拒（Docker 29 最低 1.44）。
+	if v := strings.TrimSpace(resp.Header.Get("Api-Version")); v != "" {
+		c.apiMu.Lock()
+		c.apiVersion = "/v" + v
+		c.apiMu.Unlock()
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return resp.StatusCode, nil, err
@@ -431,7 +455,7 @@ func (c *dockerClient) ExecStartStream(ctx context.Context, execID string) (*hij
 	body := `{"Detach":false,"Tty":false}`
 	reqStr := fmt.Sprintf(
 		"POST %s/exec/%s/start HTTP/1.1\r\nHost: docker\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s",
-		dockerAPIVersion, url.PathEscape(execID), len(body), body,
+		c.apiPrefix(), url.PathEscape(execID), len(body), body,
 	)
 	if _, err := io.WriteString(conn, reqStr); err != nil {
 		conn.Close()
