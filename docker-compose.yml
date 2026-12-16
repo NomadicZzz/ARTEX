@@ -126,6 +126,8 @@ services:
     cap_add:
       - CHOWN
       - DAC_READ_SEARCH
+      # chown -R 后目录属主为普通用户，写入属主标记文件需要 DAC_OVERRIDE。
+      - DAC_OVERRIDE
     restart: "no"
 
   artex:
