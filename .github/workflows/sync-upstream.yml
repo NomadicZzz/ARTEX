@@ -1,3 +1,6 @@
+# 自动把上游 RuoJi6/ARTEX 的新正式版合并到本仓库（保留知识库）并触发 KB 版发布。
+# 需要配置仓库 Secret: SYNC_TOKEN（因为 GITHUB_TOKEN 无权推送 .github/workflows 改动）。
+# 经典 PAT 勾选 repo + workflow；Fine-grained PAT 需 Contents / Workflows / Issues / Actions 读写权限。
 name: sync-upstream
 
 on:
@@ -28,7 +31,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
       GH_REPO: ${{ github.repository }}
       UPSTREAM_REPO: RuoJi6/ARTEX
     steps:
@@ -36,7 +39,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ github.token }}
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: Resolve target upstream release
         id: target
@@ -62,6 +65,16 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
+          fail_with_issue() {
+            local title="$1" body="$2"
+            local existing="0"
+            existing="$(gh issue list --state open --search "${title} in:title" --json number --jq 'length' 2>/dev/null || echo 0)"
+            if [ "$existing" = "0" ]; then
+              gh issue create --title "$title" --body "$body" || true
+            fi
+            exit 1
+          }
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --no-tags "https://github.com/${UPSTREAM_REPO}.git" "+refs/tags/${TAG}:refs/remotes/upstream-tags/${TAG}"
@@ -92,16 +105,22 @@ jobs:
           4. \`gh workflow run release.yml --ref main -f tag=${TAG}\` 发布含知识库的版本
           EOF
             )
-            existing="$(gh issue list --state open --search "上游同步失败 ${TAG} in:title" --json number --jq 'length')"
-            if [ "$existing" = "0" ]; then
-              gh issue create --title "上游同步失败 ${TAG}" --body "$body"
-            fi
-            exit 1
+            fail_with_issue "上游同步失败 ${TAG}" "$body"
           fi
 
-          git push origin HEAD:main
+          if ! git push origin HEAD:main; then
+            body=$(cat <<EOF
+          已把上游 \`${TAG}\` 合并到本地 \`main\`，但推送到远端被拒绝（常见原因：未配置 \`SYNC_TOKEN\`，或 GITHUB_TOKEN 无权推送 \`.github/workflows\` 改动）。
+
+          处理方式：在仓库 Actions 中配置 \`SYNC_TOKEN\`（经典 PAT 勾选 \`repo\` + \`workflow\`；或 Fine-grained PAT 给予 Contents / Workflows / Issues / Actions 读写权限），然后手动重新运行本工作流。
+          EOF
+          )
+            fail_with_issue "上游同步发布失败 ${TAG}" "$body"
+          fi
           git tag -f "$TAG" HEAD
-          git push --force origin "refs/tags/${TAG}"
+          if ! git push --force origin "refs/tags/${TAG}"; then
+            fail_with_issue "上游同步发布失败 ${TAG}" "main 已推送，但标签 ${TAG} 推送被拒绝，请检查 SYNC_TOKEN 的 Contents/Workflows 权限后手动推送标签并触发 release。"
+          fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - name: Trigger KB release build
