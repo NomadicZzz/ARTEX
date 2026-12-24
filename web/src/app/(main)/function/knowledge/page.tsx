@@ -40,7 +40,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { TablePagination } from "@/components/table-pagination";
-import { api } from "@/lib/api";
+import { kbApi as api } from "@/lib/kb-api";
 import { cn } from "@/lib/utils";
 import type { KBEntry, KBEntryDetail, KBReportParseResp, KBSource, KBStats, KBSyncRun } from "@/lib/types";
 

@@ -45,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useUITranslation } from "@/i18n/use-ui-translation";
 import { api } from "@/lib/api";
+import { kbApi } from "@/lib/kb-api";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { SEVERITY_FILTER_OPTIONS, statusMeta } from "@/lib/status";
 import type {
@@ -739,7 +740,7 @@ export default function FindingsPage() {
     const batch = ids.slice(0, 10);
     setDistillBatch(true);
     try {
-      const result = await api.batchDistillFindings(batch);
+      const result = await kbApi.batchDistillFindings(batch);
       const ok = result.ok ?? [];
       const skipped = result.skipped ?? [];
       const errors = result.errors ?? [];

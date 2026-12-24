@@ -117,16 +117,41 @@ jobs:
           )
             fail_with_issue "上游同步发布失败 ${TAG}" "$body"
           fi
+          tag_before="$(git ls-remote origin "refs/tags/${TAG}" | awk '{print $1}')"
           git tag -f "$TAG" HEAD
           if ! git push --force origin "refs/tags/${TAG}"; then
-            fail_with_issue "上游同步发布失败 ${TAG}" "main 已推送，但标签 ${TAG} 推送被拒绝，请检查 SYNC_TOKEN 的 Contents/Workflows 权限后手动推送标签并触发 release。"
+            fail_with_issue "上游同步发布失败 ${TAG}" "main 已推送，但标签 ${TAG} 推送被拒绝，请检查 SYNC_TOKEN 的 Contents/Workflows 权限。"
+          fi
+          if [ "$tag_before" = "$(git rev-parse HEAD)" ]; then
+            echo "标签 ${TAG} 未变化，推标签不会再次触发 release.yml，改为显式触发"
+            echo "dispatch_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "已推送标签 ${TAG}，release.yml 将由标签推送自动触发"
+            echo "dispatch_release=false" >> "$GITHUB_OUTPUT"
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
-      - name: Trigger KB release build
-        if: steps.merge.outputs.skip != 'true' && steps.merge.outcome == 'success'
+      - name: Dispatch KB release when tag push did not trigger it
+        if: steps.merge.outcome == 'success' && steps.merge.outputs.skip != 'true' && steps.merge.outputs.dispatch_release == 'true'
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: gh workflow run release.yml --ref main -f "tag=${TAG}"
+
+      - name: Repair missing GitHub Release for an already synced tag
+        if: steps.merge.outcome == 'success' && steps.merge.outputs.skip == 'true'
         env:
           TAG: ${{ steps.target.outputs.tag }}
         run: |
+          set -euo pipefail
+          published=false
+          if info="$(gh release view "$TAG" --json isDraft,isPrerelease 2>/dev/null)"; then
+            if [ "$(jq -r '(.isDraft == false) and (.isPrerelease == false)' <<<"$info")" = "true" ]; then
+              published=true
+            fi
+          fi
+          if [ "$published" = "true" ]; then
+            echo "Release $TAG 已发布，无需处理"
+            exit 0
+          fi
+          echo "Release $TAG 尚未发布，触发 release.yml 补齐发布"
           gh workflow run release.yml --ref main -f "tag=${TAG}"
-          echo "已触发 release.yml 构建并发布含知识库的 ${TAG}"

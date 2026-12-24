@@ -154,7 +154,9 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      # 发布提交与默认分支存在 workflow 变更时，GITHUB_TOKEN 无权创建 Release；
+      # 配置 SYNC_TOKEN（需 Contents + Workflows 写权限）即可自动发布。
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
     steps:
@@ -222,6 +224,7 @@ jobs:
           } > /tmp/release-body.md
       - uses: softprops/action-gh-release@v2
         with:
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ needs.prepare.outputs.commit }}
           draft: true

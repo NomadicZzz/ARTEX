@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useUITranslation } from "@/i18n/use-ui-translation";
-import { api } from "@/lib/api";
+import { kbApi as api } from "@/lib/kb-api";
 import type { FindingDistillDraft, FindingDistillPreview, FindingKBEntry } from "@/lib/types";
 
 // 存 key 而非译文：模块级缓存会让语言切换后标签停留在旧语言。
